@@ -11,8 +11,8 @@ description: "ADR-0003 decides the corpus generator (task B): website.com as a p
 
 ## Status
 
-**Built, lint passing, checked by hand, committed on the branch `004-corpus-generator`** (from
-`main` at `5f747f0`). The fast-forward of `main` and the push wait for explicit requests.
+**Built, lint passing, checked by hand, committed and pushed** to the public GitHub repo, on the
+branch `004-corpus-generator` (from `main` at `5f747f0`) and on `main`, which fast-forwards to it.
 
 | Piece | State |
 | --- | --- |
@@ -107,12 +107,13 @@ Commands run on 2026-11-30, Deno 2.9.8 on an M1 Max:
   website.com, its `cdn.` subdomain and `.example` domains, and stay strings for the in-process
   server; history holds no attribution, private email, `runs/`, `build/` or `.vscode/`.
 
-Checked by hand (2026-11-30), both passed, after the review change to five kinds:
+Checked by hand (2026-11-30), all three passed, after the review change to five kinds:
 
 1. The defaults and the mess mix read as a plausible large site.
 2. The design doc's decided row and changed rows read clearly.
+3. After the push, the ADR and the design doc read well on GitHub.
 
-Still to check by hand: the ADR and the design doc on GitHub, after the push.
+Still to check by hand: nothing for this deliverable.
 
 ## Follow-ups
 

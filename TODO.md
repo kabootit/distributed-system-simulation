@@ -104,8 +104,8 @@ ADR-0003 and the generator it decides
 - [x] Delivery note ([2026-11-30](docs/notes/2026-11-30-corpus-generator.md)).
 - [x] Check by hand: the defaults and mess mix read as a plausible large site, and the design doc's
       changes read clearly.
-- [ ] On request: commit on `004-corpus-generator`, fast-forward `main`, push both.
-- [ ] Check by hand after the push: the ADR and the design doc on GitHub.
+- [x] On request: commit on `004-corpus-generator`, fast-forward `main`, push both.
+- [x] Check by hand after the push: the ADR and the design doc on GitHub.
 
 ## Decisions
 
