@@ -20,10 +20,13 @@ time; this table explains them. Terms join the table as the design introduces th
 | Term | Meaning |
 | --- | --- |
 | asset | One file of the site to mirror, at one canonical URL: a page, image, video, audio file or document |
+| backbone | The corpus's link tree: each page links to its child pages and its own resources, computed from ids, so every non-orphan asset is reachable from the seed ([ADR-0003](adr/0003-corpus-generator.md#the-id-layout)) |
 | chunk | A fixed-size, content-addressed piece of a file; in the candidate design, the unit of placement, replication and repair |
 | completion watermark | The coordination group's record that the crawl has ended, set only after termination detection passes ([design](design.md#the-crawl-from-the-seed-to-the-completion-signal)) |
+| content id | The integer that names an asset's bytes: its own id, or a shared id that duplicates of the same kind have in common; it stands for the SHA-256 of virtual bytes ([ADR-0003](adr/0003-corpus-generator.md#duplicate-content)) |
 | coordination group | The few nodes that run a consensus protocol for the values that need agreement: leases, fencing tokens, the completion watermark and the mirror's root hash |
 | corpus | The synthetic website.com: every asset, link and URL a seeded generator defines, with each URL's ground-truth class |
+| cross-link | A page's link to a target drawn log-uniformly over the whole site, so low ids (the home page, shared navigation) draw most inbound links |
 | fencing token | A number that increases with every lease the coordination group grants; a holder rejects a write that carries an older one, so a stale owner cannot act |
 | fleet | The roughly 100,000 simulated nodes, together the only storage and compute in the system |
 | frontier | The URLs found but not yet crawled, sharded by the hash of the canonical URL |
@@ -44,7 +47,9 @@ time; this table explains them. Terms join the table as the design introduces th
 | seen-set | Every canonical URL a frontier shard has ever received, so it queues each one once |
 | shard | One part of a key space (URLs or content hashes) that a single owner serves at a time |
 | stream | A seeded sequence of random numbers for one purpose (churn, storage, network, corruption), so draws for one purpose never shift another's ([ADR-0002](adr/0002-simulation-model.md#determinism)) |
+| trap | A URL out of scope that a crawl must not follow forever: each trap page links to more trap pages without end, such as an endless calendar |
 | unvalidated | Said of a number no check has confirmed yet; reports and notes carry the word until a validation passes ([rule](rules/verify-derived-values.md)) |
+| URL class | A URL's ground-truth label from the corpus generator, such as `asset`, `variant`, `external`, `trap` or `redirectLoop`, so a run can check what the crawl kept and skipped ([ADR-0003](adr/0003-corpus-generator.md#ground-truth-and-the-server)) |
 | virtual bytes | Sizes and hashes kept as numbers, so byte totals stay exact at 100 TB and 10 PB with no bytes stored |
 | virtual time | The simulation's clock, which jumps from one event to the next instead of following the wall clock |
 
@@ -81,8 +86,10 @@ Manual tests run by hand, step by step, each with its record of runs:
 - Plans, named `YYYY-MM-DD-<topic>.md`:
   [2026-11-30 the project plan](plans/2026-11-30-project-plan.md),
   [2026-11-30 Deliverable 2, the design doc](plans/2026-11-30-design-doc.md),
-  [2026-11-30 Deliverable 3, the simulation model](plans/2026-11-30-simulation-model.md).
+  [2026-11-30 Deliverable 3, the simulation model](plans/2026-11-30-simulation-model.md),
+  [2026-11-30 Deliverable 4, the corpus generator](plans/2026-11-30-corpus-generator.md).
 - Delivery notes, named `YYYY-MM-DD-<topic>.md` so they sort by time:
   [2026-11-30 Deliverable 1, project setup](notes/2026-11-30-project-setup.md),
   [2026-11-30 Deliverable 2, the design doc](notes/2026-11-30-design-doc.md),
-  [2026-11-30 Deliverable 3, the simulation model](notes/2026-11-30-simulation-model.md).
+  [2026-11-30 Deliverable 3, the simulation model](notes/2026-11-30-simulation-model.md),
+  [2026-11-30 Deliverable 4, the corpus generator](notes/2026-11-30-corpus-generator.md).

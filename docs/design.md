@@ -66,7 +66,7 @@ consistency of the frontier.
 | Ingress | the client asks any online node, which fetches and verifies for it | the client fetches chunks from holders directly | one simple entry point; against an extra hop | ADR |
 | A returning node's data | **decided:** intact, except that a share `returnEmptyShare` (default 0.001) comes back empty | always intact; some never return | real loss to repair, so durability gets tested; against the premise taken literally | [ADR-0002](adr/0002-simulation-model.md), active |
 | Simulation model | **decided:** one deterministic discrete-event loop in virtual microseconds, the fleet in typed arrays, renewal churn with lognormal downtime | real time, scaled | speed and determinism (measured: about 5 million churn events a second); against realism of timing | [ADR-0002](adr/0002-simulation-model.md), active |
-| Corpus generator | every asset a pure function of (seed, asset id) | a stored, pre-generated graph | a billion assets with nothing stored; against free-form structure | task B ADR |
+| Corpus generator | **decided:** every asset a pure function of (seed, asset id) by a counter-based hash; a computed tree backbone with log-uniform cross-links; mess links in configured shares, each URL labeled | a stored, pre-generated graph | a billion assets with nothing stored, in any order (measured: about 5.2 million assets a second); against free-form structure | [ADR-0003](adr/0003-corpus-generator.md), active |
 | Full scale by proxy | the plan's six techniques, each validated against full fidelity | smaller runs, extrapolated | results that hold at full scale; against the cost of validation | task D ADR |
 
 ## Components
@@ -350,12 +350,12 @@ The project plan's hard problems, each with the baseline answer and what decides
 | --- | --- | --- |
 | Files larger than a node | fixed-size chunks, each placed by its own key on nodes weighted by free space; a file record lists its chunks and a Merkle root, and a reader verifies each chunk and the root | ADRs on chunking and placement |
 | The round trip | the crawl captures status, content type, redirect target and URL variants with the bytes; the front end canonicalizes a request and answers from the record | ADR on the manifest record |
-| Small objects at scale | files below `smallObjectPackSize` go into pack blocks, which dedup and repair as whole blocks | ADR on packing |
+| Small objects at scale | files below `smallObjectPackSize` go into pack blocks, which dedup and repair as whole blocks; the corpus puts 7.0% of files under 1 KB ([ADR-0003](adr/0003-corpus-generator.md#kinds-and-sizes)) | ADR on packing |
 | The manifest as big data | manifest pages are ordinary stored objects, sharded by URL hash, under one Merkle root | ADR on the manifest |
 | Corrupt or wrong bytes | hash on every read and write, scrubbing, replacement from a good copy | ADR on redundancy and repair |
 | Crawl edge cases | canonicalization, scope rules, per-pattern budgets, ground-truth measurement | ADR on the crawler |
 | Knowing when the crawl ends | counted messages, two equal idle snapshots, recorded by the coordination group | ADR on coordination |
-| Simulation limits | the six proxy techniques, each validated ([The simulation](#the-simulation)); the model itself measured at about 5 million events a second and 50 bytes a node | [ADR-0002](adr/0002-simulation-model.md) (decided), then the task B and D ADRs |
+| Simulation limits | the six proxy techniques, each validated ([The simulation](#the-simulation)); the model itself measured at about 5 million events a second and 50 bytes a node, the corpus at about 5.2 million assets a second with nothing stored | [ADR-0002](adr/0002-simulation-model.md) and [ADR-0003](adr/0003-corpus-generator.md) (decided), then the task D ADR |
 
 ## Estimates
 
@@ -422,9 +422,11 @@ sets out how it reaches full scale; in short:
   default, and a small share of returns comes back empty
   ([ADR-0002](adr/0002-simulation-model.md)). Measured at full scale: about 5 million churn events
   a second, and an offline share within 0.0005 of the target.
-- **The corpus** is a pure function of (seed, asset id): sizes, hashes, links, mess and ground-truth
-  labels come out of integer hashing on demand, and only sampled assets get real bytes, in memory.
-  Task B decides the generator.
+- **The corpus** is a pure function of (seed, asset id): kinds, sizes, content, links, mess and
+  ground-truth labels come out of a counter-based hash on demand, and the link tree comes from id
+  arithmetic, so the corpus stores nothing ([ADR-0003](adr/0003-corpus-generator.md)). A 10-million-id
+  sample meets every target: about 86 TB in all, 40 B to 100 MB per file, each share within 5
+  standard errors. Page bytes arrive with the crawler.
 - **The network** is a model inside the process: a message from one node to another arrives after a
   lognormal delay (median 50 ms), or never, if the receiver is offline. Bandwidth is not a variable
   ([ADR-0002](adr/0002-simulation-model.md#network-and-messages)).

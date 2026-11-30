@@ -306,13 +306,16 @@ the default:
 | Corpus | `fileSizeMin` | 40 bytes |
 | Corpus | `fileSizeMax` | 100 MB |
 | Corpus | `corpusSizeMax` (total) | 100 TB |
-| Corpus | `fileSizeDistribution` | ADR |
-| Corpus | `duplicateContentShare` (same bytes at many URLs) | ADR |
-| Corpus | `externalLinkShare` (links to other domains and non-web schemes) | ADR |
-| Corpus | `outOfScopeShare` (dynamic endpoints, never-ending generated pages) | ADR |
-| Corpus | `brokenResponseShare` (404s, soft 404s, server errors, redirect loops) | ADR |
-| Corpus | `noisyUrlShare` (tracking parameters, case and slash variants) | ADR |
-| Corpus | `orphanShare` (assets nothing links to) | ADR |
+| Corpus | `fileSizeDistribution` | five kinds (page, image, document, audio, video), each a share and a lognormal size (ADR-0003) |
+| Corpus | `duplicateContentShare` (same bytes at many URLs) | 0.15 of non-page assets (ADR-0003) |
+| Corpus | `externalLinkShare` (links to other domains and non-web schemes) | 0.30 of out-links (ADR-0003) |
+| Corpus | `outOfScopeShare` (dynamic endpoints, never-ending generated pages) | 0.05 of out-links (ADR-0003) |
+| Corpus | `brokenResponseShare` (404s, soft 404s, server errors, redirect loops) | 0.03 of out-links (ADR-0003) |
+| Corpus | `noisyUrlShare` (tracking parameters, case and slash variants) | 0.10 of out-links (ADR-0003) |
+| Corpus | `orphanShare` (assets nothing links to) | 0.01 (ADR-0003) |
+| Corpus | `typeMismatchShare` (content type not matching the extension) | 0.001 (ADR-0003) |
+| Corpus | `pageFanout` (child pages per page in the backbone) | 20 (ADR-0003) |
+| Corpus | `crossLinksPerPage` (links to targets anywhere in the site) | 20 (ADR-0003) |
 | Design | `replicationFactor` (k) | ADR |
 | Design | `chunkSize` | ADR |
 | Design | `smallObjectPackSize` (packing threshold for tiny files) | ADR |

@@ -87,6 +87,26 @@ ADR-0002 and the spike that measures it
       a further request.
 - [x] Check by hand after the push: the ADR and the design doc on GitHub.
 
+## Deliverable 4: the corpus generator (task B)
+
+ADR-0003 and the generator it decides
+([deliverable plan](docs/plans/2026-11-30-corpus-generator.md)):
+
+- [x] Branch `004-corpus-generator` from `main`.
+- [x] Plan in plan mode, approved, saved as `docs/plans/2026-11-30-corpus-generator.md`.
+- [x] The generator: hash, layout, assets, links, `respond`, statistics, with tests.
+- [x] `deno task corpus:stats` at the target scale; tune the kind mix and medians to the targets;
+      record the results.
+- [x] ADR-0003 from the results, with each default and its reasoning.
+- [x] Design doc, project plan run variables, docs index, architecture, `CLAUDE.md` and README
+      updated.
+- [x] `docs-review` and `security-audit` skills run, findings fixed.
+- [x] Delivery note ([2026-11-30](docs/notes/2026-11-30-corpus-generator.md)).
+- [x] Check by hand: the defaults and mess mix read as a plausible large site, and the design doc's
+      changes read clearly.
+- [ ] On request: commit on `004-corpus-generator`, fast-forward `main`, push both.
+- [ ] Check by hand after the push: the ADR and the design doc on GitHub.
+
 ## Decisions
 
 Each as an ADR, with its own plan in plan mode where the plan says so, and the design doc updated
@@ -94,7 +114,7 @@ with each. Each plan names its deliverable's branch, numbered on from `003`:
 
 - [x] Task A, the simulation model: discrete-event or scaled real time, per-node state, the network
       and message model (Deliverable 3, above; [ADR-0002](docs/adr/0002-simulation-model.md)).
-- [ ] Task B, the corpus generator: size distribution, link structure, dedup opportunities, the mess
+- [x] Task B (Deliverable 4, above; [ADR-0003](docs/adr/0003-corpus-generator.md)), the corpus generator: size distribution, link structure, dedup opportunities, the mess
       and its shares, ground-truth labels.
 - [ ] Task D, full scale by proxy: the technique behind each task C measurement, and its validation.
 - [ ] Replication factor k, justified explicitly.
