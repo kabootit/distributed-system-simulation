@@ -1,6 +1,7 @@
 import { deepStrictEqual, strictEqual } from "node:assert/strict";
 import {
   audit,
+  checkAnyExceptions,
   checkAttribution,
   checkClaudeSettings,
   checkHomePaths,
@@ -13,13 +14,27 @@ import {
   REQUIRED_ASK,
   REQUIRED_DENY,
 } from "../../src/lint/security.ts";
+import type { Finding } from "../../src/lint/types/security.ts";
 
 // Probe strings are assembled at runtime so this file never trips the linters itself.
 const TRAILER = "Co-Authored" + "-By: Someone";
 const FOOTER = "Generated" + " with [Claude Code](https://example.org)";
 const HOME = "/Us" + "ers/alice";
+const IGNORE = "// deno-lint" + "-ignore";
+const NO_ANY = "no-explicit" + "-any";
 
-const checks = (findings: Array<{ check: string }>): string[] => findings.map((f) => f.check);
+Deno.test("an inline exception to no-explicit-any is a finding, for a line or a file", () => {
+  deepStrictEqual(checks(checkAnyExceptions("x.ts", `${IGNORE} ${NO_ANY}`)), ["no-any"]);
+  deepStrictEqual(checks(checkAnyExceptions("x.ts", `${IGNORE}-file ${NO_ANY}`)), ["no-any"]);
+  deepStrictEqual(
+    checks(checkAnyExceptions("x.ts", `${IGNORE} no-unused-vars ${NO_ANY}`)),
+    ["no-any"],
+  );
+  deepStrictEqual(checkAnyExceptions("x.ts", `${IGNORE} no-unused-vars`), []);
+  deepStrictEqual(checkAnyExceptions("x.ts", "the rule forbids any exception"), []);
+});
+
+const checks = (findings: Finding[]): string[] => findings.map((f) => f.check);
 
 Deno.test("imports: relative, allowed built-ins, pinned @std and Zod 4 only", () => {
   strictEqual(importAllowed("./x.ts"), null);

@@ -7,9 +7,7 @@
  * exceptions.
  */
 import { denoVersionProblem } from "./deno_version.ts";
-
-/** How a task ends: `Deno.exit` in a real run, a recorder in a test. */
-export type Exit = (code: number) => void;
+import type { Exit } from "./types/task.ts";
 
 /**
  * Check the Deno version, run `main`, and exit with the code it returns. On an older Deno, print

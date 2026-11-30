@@ -13,19 +13,7 @@
  * in test/lint/docs_test.ts that shows it failing.
  */
 import { readRepoFile, walkRepo } from "../shared/repo_files.ts";
-
-export interface Finding {
-  rule: string;
-  file: string;
-  line: number;
-  detail: string;
-}
-
-export interface Doc {
-  /** Repo-relative path with forward slashes. */
-  path: string;
-  text: string;
-}
+import type { DatedKind, Doc, DocsRule, Finding, Heading, Link, LoadedDocs } from "./types/docs.ts";
 
 /** Fence languages allowed in docs. GitHub renders all of these, mermaid included. */
 export const FENCE_LANGUAGES = new Set([
@@ -84,7 +72,7 @@ export function parseFrontmatter(text: string): Record<string, string> | null {
 }
 
 /** The first H1 and its 1-based line number, ignoring code blocks. */
-export function firstHeading(text: string): { text: string; line: number } | null {
+export function firstHeading(text: string): Heading | null {
   const inside = codeLines(text);
   const lines = text.split("\n");
   for (let i = 0; i < lines.length; i++) {
@@ -115,11 +103,6 @@ export function headingSlugs(text: string): Set<string> {
     slugs.add(n === 0 ? base : `${base}-${n}`);
   });
   return slugs;
-}
-
-export interface Link {
-  target: string;
-  line: number;
 }
 
 /** Inline markdown links outside code blocks and inline code. */
@@ -453,25 +436,22 @@ export function checkAdrs(docs: Doc[]): Finding[] {
  * plans, with title and description frontmatter. Findings are `<kind>-name` and
  * `<kind>-frontmatter`.
  */
-function checkDated(docs: Doc[], folder: string, kind: string, what: string): Finding[] {
+function checkDated(docs: Doc[], folder: string, kind: DatedKind, what: string): Finding[] {
   const prefix = `docs/${folder}/`;
   return docs
     .filter((d) => d.path.startsWith(prefix) && !d.path.endsWith("/README.md"))
-    .flatMap((doc) => {
+    .flatMap((doc): Finding[] => {
       const fm = parseFrontmatter(doc.text);
+      const finding = (rule: DocsRule, detail: string): Finding[] => [
+        { rule, file: doc.path, line: 1, detail },
+      ];
       return [
-        ...(/^\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/.test(doc.path.slice(prefix.length)) ? [] : [{
-          rule: `${kind}-name`,
-          file: doc.path,
-          line: 1,
-          detail: `${what} are named YYYY-MM-DD-<topic>.md`,
-        }]),
-        ...(fm?.title && fm?.description ? [] : [{
-          rule: `${kind}-frontmatter`,
-          file: doc.path,
-          line: 1,
-          detail: "title and description are required",
-        }]),
+        ...(/^\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/.test(doc.path.slice(prefix.length))
+          ? []
+          : finding(`${kind}-name`, `${what} are named YYYY-MM-DD-<topic>.md`)),
+        ...(fm?.title && fm?.description
+          ? []
+          : finding(`${kind}-frontmatter`, "title and description are required")),
       ];
     });
 }
@@ -490,21 +470,18 @@ export function checkLearnings(docs: Doc[]): Finding[] {
 export function checkPlans(docs: Doc[]): Finding[] {
   return docs
     .filter((d) => d.path.startsWith("docs/plans/") && !d.path.endsWith("/README.md"))
-    .flatMap((doc) => {
+    .flatMap((doc): Finding[] => {
       const h1 = firstHeading(doc.text);
+      const finding = (rule: DocsRule, detail: string, line = 1): Finding[] => [
+        { rule, file: doc.path, line, detail },
+      ];
       return [
-        ...(/^docs\/plans\/\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/.test(doc.path) ? [] : [{
-          rule: "plan-name",
-          file: doc.path,
-          line: 1,
-          detail: "plans are named YYYY-MM-DD-topic.md",
-        }]),
-        ...(h1?.text.startsWith("Plan: ") ? [] : [{
-          rule: "plan-heading",
-          file: doc.path,
-          line: h1?.line ?? 1,
-          detail: 'H1 must start with "Plan: "',
-        }]),
+        ...(/^docs\/plans\/\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/.test(doc.path)
+          ? []
+          : finding("plan-name", "plans are named YYYY-MM-DD-topic.md")),
+        ...(h1?.text.startsWith("Plan: ")
+          ? []
+          : finding("plan-heading", 'H1 must start with "Plan: "', h1?.line ?? 1)),
       ];
     });
 }
@@ -531,7 +508,7 @@ export function checkManualTests(docs: Doc[]): Finding[] {
       d.path.startsWith("docs/manual-tests/") && !d.path.endsWith("/README.md")
     )
   ) {
-    const finding = (rule: string, detail: string, line = 1): number =>
+    const finding = (rule: DocsRule, detail: string, line = 1): number =>
       out.push({ rule, file: doc.path, line, detail });
     if (!/^docs\/manual-tests\/(?!\d{4}-\d{2}-\d{2}-)[a-z0-9-]+\.md$/.test(doc.path)) {
       finding(
@@ -622,7 +599,7 @@ export function lintDocs(docs: Doc[], files: Set<string>, dirs: Set<string>): Fi
 }
 
 /** Load every markdown file in the repo. */
-export async function loadDocs(): Promise<{ docs: Doc[]; files: Set<string>; dirs: Set<string> }> {
+export async function loadDocs(): Promise<LoadedDocs> {
   const { files, dirs } = await walkRepo();
   const docs = await Promise.all(
     files.filter((f) => f.endsWith(".md")).map(async (path) => ({

@@ -7,8 +7,10 @@ the order of work; the rules apply to all work in the repo.
 
 - [Project plan](plans/2026-11-30-project-plan.md): the approved plan, with the problem the simulation
   answers, the target scale, the run variables, and the order of work.
+- [System design](design.md): what the system does, its components, how they work together, the
+  decisions still open, and the closed-form estimates behind them.
 - [Requirements](requirements.md): what to install first, and how `deno task doctor` checks it.
-- [Architecture](architecture.md): how `src/` groups the code; diagrams arrive with the simulation.
+- [Architecture](architecture.md): where the code lives and the rules for its layout.
 
 ## Terms
 
@@ -19,15 +21,29 @@ time; this table explains them. Terms join the table as the design introduces th
 | --- | --- |
 | asset | One file of the site to mirror, at one canonical URL: a page, image, video, audio file or document |
 | chunk | A fixed-size, content-addressed piece of a file; in the candidate design, the unit of placement, replication and repair |
+| completion watermark | The coordination group's record that the crawl has ended, set only after termination detection passes ([design](design.md#the-crawl-from-the-seed-to-the-completion-signal)) |
+| coordination group | The few nodes that run a consensus protocol for the values that need agreement: leases, fencing tokens, the completion watermark and the mirror's root hash |
 | corpus | The synthetic website.com: every asset, link and URL a seeded generator defines, with each URL's ground-truth class |
+| fencing token | A number that increases with every lease the coordination group grants; a holder rejects a write that carries an older one, so a stale owner cannot act |
 | fleet | The roughly 100,000 simulated nodes, together the only storage and compute in the system |
+| frontier | The URLs found but not yet crawled, sharded by the hash of the canonical URL |
 | full-fidelity slice | A random set of nodes or shards, always including the busiest, that a run simulates message by message under its true full-scale load, while the rest runs as aggregate load |
+| grace period | How long the repair loop waits after a node goes offline before copying its objects elsewhere |
+| holder | A node that stores a copy of an object; in the baseline, one of the first k successors of the object's key on the ring |
+| manifest | The map from every canonical URL to what the original site answered for it: status, headers, and the content's keys |
+| Merkle root | One hash that commits a whole tree of hashes: a file's chunks, or the whole mirror's manifest pages |
 | node | One simulated consumer device in the fleet: its free storage, whether it is online, and what it holds |
+| pack block | A stored object that holds many small files' bytes, so each tiny file does not pay a whole object's overhead |
+| repair loop | The background process on every node that keeps k good copies of each object and scrubs for corruption |
+| ring | The consistent-hash ring: nodes and keys hashed onto one circle, each node owning positions in proportion to its free space; a key's successors are the nodes that follow it on the circle |
+| replication factor (k) | How many copies of each object the fleet keeps (`replicationFactor`) |
 | run | One execution of the simulation with one resolved configuration and seed, writing a folder under `runs/` |
 | scale proxy | A technique that produces a number valid at full scale without paying full-scale cost, such as virtual bytes or implicit state; each one needs a validation against full fidelity |
+| seen-set | Every canonical URL a frontier shard has ever received, so it queues each one once |
 | shard | One part of a key space (URLs or content hashes) that a single owner serves at a time |
 | unvalidated | Said of a number no check has confirmed yet; reports and notes carry the word until a validation passes ([rule](rules/verify-derived-values.md)) |
 | virtual bytes | Sizes and hashes kept as numbers, so byte totals stay exact at 100 TB and 10 PB with no bytes stored |
+| virtual time | The simulation's clock, which jumps from one event to the next instead of following the wall clock |
 
 ## Decisions
 
@@ -46,6 +62,7 @@ How work happens on this project. [CLAUDE.md](../CLAUDE.md) summarizes them.
 | [toolchain.md](rules/toolchain.md) | Deno only; install nothing without asking; Deno 2.9.8+; how a library beyond the base stack arrives |
 | [minimal-surface.md](rules/minimal-surface.md) | the smallest surface that does the job |
 | [return-types.md](rules/return-types.md) | a stated return type on every function, no `any`, enforced by `deno lint` |
+| [types.md](rules/types.md) | no `any` and no exceptions; types in their own `types/` files; literal types for closed sets; one typed boundary for outside data |
 | [declarative-style.md](rules/declarative-style.md) | expressions over accumulating loops, data over repeated statements, a small generator for a stepwise sequence |
 | [verify-derived-values.md](rules/verify-derived-values.md) | every number names its technique and validation; "unvalidated" until checked |
 | [tests.md](rules/tests.md) | tests in `test/` mirroring `src/`, probes for every check, fixed seeds |
@@ -59,6 +76,8 @@ Manual tests run by hand, step by step, each with its record of runs:
 ## Plans and delivery notes
 
 - Plans, named `YYYY-MM-DD-<topic>.md`:
-  [2026-11-30 the project plan](plans/2026-11-30-project-plan.md).
+  [2026-11-30 the project plan](plans/2026-11-30-project-plan.md),
+  [2026-11-30 Deliverable 2, the design doc](plans/2026-11-30-design-doc.md).
 - Delivery notes, named `YYYY-MM-DD-<topic>.md` so they sort by time:
-  [2026-11-30 Deliverable 1, project setup](notes/2026-11-30-project-setup.md).
+  [2026-11-30 Deliverable 1, project setup](notes/2026-11-30-project-setup.md),
+  [2026-11-30 Deliverable 2, the design doc](notes/2026-11-30-design-doc.md).

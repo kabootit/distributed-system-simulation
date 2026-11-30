@@ -15,7 +15,8 @@ technique behind it and the check that validates it. The website itself, website
 a seeded generator produces it, mess included (external links, broken responses, noisy URLs, pages
 that never end), and the simulation never touches the network.
 
-**Status: project setup only.** The conventions, tooling and docs exist; the system design and the
+**Status: project setup and system design.** The conventions, tooling and the
+[system design](docs/design.md) exist, with every design decision still open; the decisions and the
 simulation come next, in the order the [project plan](docs/plans/2026-11-30-project-plan.md) sets
 out.
 

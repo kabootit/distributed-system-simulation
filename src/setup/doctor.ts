@@ -6,22 +6,9 @@
  * Mac or an old Deno without having one.
  */
 import { denoVersionProblem } from "../shared/deno_version.ts";
+import type { Check, Machine } from "./types/doctor.ts";
 
-export type Status = "ok" | "warn" | "fail";
-
-export interface Check {
-  name: string;
-  status: Status;
-  detail: string;
-}
-
-/** What the checks read about the machine: `Deno.build` and `Deno.version` in a real run. */
-export interface Machine {
-  os: string;
-  arch: string;
-  denoVersion: string;
-}
-
+/** The machine this run is on. */
 export const thisMachine: Machine = {
   os: Deno.build.os,
   arch: Deno.build.arch,

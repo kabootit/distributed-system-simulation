@@ -1,8 +1,7 @@
 # Architecture
 
-How the code fits together. For now that is the code organization only: the simulation's components
-and diagrams arrive with the design doc and the code, per the
-[project plan](plans/2026-11-30-project-plan.md#order-of-work).
+Where the code lives and the rules for its layout. For the system the code simulates, see the
+[design doc](design.md).
 
 ## Code organization
 
@@ -11,7 +10,8 @@ folders so far:
 
 | folder | holds |
 | --- | --- |
-| `src/tasks/` | one thin entry point per `deno task`, each `await runTask(main)`: `doctor.ts`, `lint_docs.ts`, `lint_security.ts` |
+| `src/tasks/` | one thin entry point per `deno task`, each `await runTask(main)`: `doctor.ts`, `estimates.ts`, `lint_docs.ts`, `lint_security.ts` |
+| `src/analysis/` | `estimates.ts`, the closed-form estimates the design doc cites, behind `deno task estimates` |
 | `src/shared/` | `task.ts` (the runner), `deno_version.ts` (`MIN_DENO`), `repo_files.ts` (the repo walker) |
 | `src/lint/` | `docs.ts` and `security.ts`, the mechanical checks behind `lint:docs` and `lint:security` |
 | `src/setup/` | `doctor.ts`, the checks behind `deno task doctor` |
@@ -25,6 +25,9 @@ The rules, enforced by `test/structure_test.ts`:
   and every `deno run` task in `deno.json` points at a file in `src/tasks/`.
 - **Tests mirror sources:** `test/lint/docs_test.ts` tests `src/lint/docs.ts`, and every test file
   has a source file at the mirrored path.
+- **Types apart from code** ([types.md](rules/types.md)): a module's types and interfaces live in a
+  `types/` folder beside it, in a file named after it (`src/lint/types/docs.ts` for
+  `src/lint/docs.ts`), and a types file holds nothing else.
 
 The first data shape adds `src/model/schemas.ts`, the one place every data shape lives as a Zod
 schema ([toolchain.md](rules/toolchain.md)).

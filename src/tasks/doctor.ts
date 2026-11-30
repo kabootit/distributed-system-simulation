@@ -1,5 +1,6 @@
 /** `deno task doctor`: check every requirement in docs/requirements.md (src/setup/doctor.ts). */
-import { doctorPassed, runDoctor, type Status, thisMachine } from "../setup/doctor.ts";
+import { doctorPassed, runDoctor, thisMachine } from "../setup/doctor.ts";
+import type { Status } from "../setup/types/doctor.ts";
 import { runTask } from "../shared/task.ts";
 
 const MARK: Record<Status, string> = { ok: "ok  ", warn: "warn", fail: "FAIL" };

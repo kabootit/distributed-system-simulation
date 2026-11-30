@@ -4,19 +4,13 @@
  * Paths are returned relative to the repo root with forward slashes, so findings
  * read the same on every machine and never contain a home directory.
  */
+import type { RepoFiles } from "./types/repo_files.ts";
 
 /** The repo root, derived from this file's location rather than the working directory. */
 export const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 
 /** Directories that are never linted: version control, build output and simulation runs. */
 export const SKIP_DIRS = new Set([".git", "build", "runs", "node_modules"]);
-
-export interface RepoFiles {
-  /** Every file, relative to the root. */
-  files: string[];
-  /** Every directory, relative to the root, without a trailing slash. */
-  dirs: string[];
-}
 
 /** List every file and directory under the root, skipping SKIP_DIRS. */
 export async function walkRepo(root: string = ROOT): Promise<RepoFiles> {

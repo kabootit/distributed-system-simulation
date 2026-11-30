@@ -9,12 +9,7 @@
  * cannot go red reads as coverage it does not give.
  */
 import { readRepoFile, walkRepo } from "../shared/repo_files.ts";
-
-export interface Finding {
-  check: string;
-  file: string;
-  detail: string;
-}
+import type { ClaudeSettings, Finding, TextFile } from "./types/security.ts";
 
 /** Deny entries that .claude/settings.json must keep (docs/rules/security-first.md). */
 export const REQUIRED_DENY = [
@@ -149,17 +144,18 @@ export function checkPermissions(tasks: Record<string, string>): Finding[] {
 
 /** The committed deny and ask lists still hold the required entries. */
 export function checkClaudeSettings(settings: unknown): Finding[] {
-  const permissions = (settings as { permissions?: { deny?: string[]; ask?: string[] } })
-    ?.permissions;
+  // The one place parsed settings JSON gets a type: Claude Code's format, of which only the
+  // permission lists matter here (src/lint/types/security.ts).
+  const permissions = (settings as ClaudeSettings)?.permissions;
   const deny = new Set(permissions?.deny ?? []);
   const ask = new Set(permissions?.ask ?? []);
   return [
-    ...REQUIRED_DENY.filter((e) => !deny.has(e)).map((e) => ({
+    ...REQUIRED_DENY.filter((e) => !deny.has(e)).map((e): Finding => ({
       check: "claude-settings",
       file: ".claude/settings.json",
       detail: `deny list is missing ${e}`,
     })),
-    ...REQUIRED_ASK.filter((e) => !ask.has(e)).map((e) => ({
+    ...REQUIRED_ASK.filter((e) => !ask.has(e)).map((e): Finding => ({
       check: "claude-settings",
       file: ".claude/settings.json",
       detail: `ask list is missing ${e}`,
@@ -184,6 +180,18 @@ export function checkHomePaths(file: string, text: string): Finding[] {
   return m ? [{ check: "personal-info", file, detail: `home-directory path ${m[0]}` }] : [];
 }
 
+/**
+ * docs/rules/types.md: no inline exception to the no-`any` lint rule. A `deno-lint-ignore` comment
+ * naming `no-explicit-any`, for a line or the whole file, is a finding.
+ */
+export function checkAnyExceptions(file: string, text: string): Finding[] {
+  return text.split("\n").flatMap((line, i): Finding[] =>
+    /deno-lint-ignore(-file)?\b.*\bno-explicit-any\b/.test(line)
+      ? [{ check: "no-any", file, detail: `line ${i + 1} switches off no-explicit-any` }]
+      : []
+  );
+}
+
 /** docs/rules/tests.md: tests live in test/, never beside source. */
 export function checkTestLocation(files: string[]): Finding[] {
   return files
@@ -198,20 +206,23 @@ const TEXT_EXTENSIONS = /\.(md|ts|json|jsonc)$/;
 /** Every check over the repository as it stands. */
 export async function audit(): Promise<Finding[]> {
   const { files } = await walkRepo();
-  const read = (file: string): Promise<{ file: string; text: string }> =>
+  const read = (file: string): Promise<TextFile> =>
     readRepoFile(file).then((text) => ({ file, text }));
 
   const config = JSON.parse(await readRepoFile("deno.json"));
   const sources = await Promise.all(files.filter((f) => f.endsWith(".ts")).map(read));
   const texts = await Promise.all(files.filter((f) => TEXT_EXTENSIONS.test(f)).map(read));
-  const settings = files.includes(".claude/settings.json")
+  const settings: Finding[] = files.includes(".claude/settings.json")
     ? checkClaudeSettings(JSON.parse(await readRepoFile(".claude/settings.json")))
     : [{ check: "claude-settings", file: ".claude/settings.json", detail: "missing" }];
 
   return [
     ...checkImportMap(config),
     ...checkPermissions(config.tasks ?? {}),
-    ...sources.flatMap(({ file, text }) => checkImports(file, text)),
+    ...sources.flatMap(({ file, text }) => [
+      ...checkImports(file, text),
+      ...checkAnyExceptions(file, text),
+    ]),
     ...settings,
     ...texts.flatMap(({ file, text }) => [
       ...checkAttribution(file, text),

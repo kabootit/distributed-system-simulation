@@ -11,7 +11,6 @@ import {
   checkPersonalInfo,
   checkPlans,
   checkReachable,
-  type Doc,
   headingSlugs,
   lintDocs,
   loadDocs,
@@ -19,6 +18,7 @@ import {
   parseFrontmatter,
   resolveLink,
 } from "../../src/lint/docs.ts";
+import type { Doc, Finding } from "../../src/lint/types/docs.ts";
 
 // Probe strings are assembled at runtime so this file never trips the linters itself.
 const EM_DASH = String.fromCharCode(0x2014);
@@ -26,7 +26,7 @@ const HOME = "/Us" + "ers/alice";
 const EMAIL = "someone" + "@" + "mail.test";
 const FENCE = "`".repeat(3);
 
-const rules = (findings: Array<{ rule: string }>): string[] => findings.map((f) => f.rule);
+const rules = (findings: Finding[]): string[] => findings.map((f) => f.rule);
 
 function adr(id: string, extra: Partial<Record<string, string>> = {}, h1?: string): Doc {
   const fm = {
@@ -235,7 +235,7 @@ function manualTest(slug: string, fm: Record<string, string>, h1: string, sectio
   };
 }
 
-const MANUAL_TEST_FM = {
+const MANUAL_TEST_FM: Record<string, string> = {
   type: "manual-test",
   title: "Churn run",
   description: "Why",

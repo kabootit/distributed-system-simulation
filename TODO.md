@@ -33,26 +33,38 @@ Branch `001-project-setup`. Recorded in the [project setup delivery note](docs/n
 ## Deliverable 2: the system design doc
 
 `docs/design.md`, linked from `docs/README.md`, written before any simulation code
-([plan](docs/plans/2026-11-30-project-plan.md#order-of-work)):
+([project plan](docs/plans/2026-11-30-project-plan.md#order-of-work),
+[deliverable plan](docs/plans/2026-11-30-design-doc.md)):
 
-- [ ] Branch `002-design-doc` from `main`.
-- [ ] Overview: what the system does, the target scale table, the goals in priority order.
-- [ ] Components: crawler workers, frontier and seen-set shards, coordination group, chunk store,
+- [x] Branch `002-design-doc` from `main`.
+- [x] Plan in plan mode, approved, saved as `docs/plans/2026-11-30-design-doc.md`.
+- [x] `deno task estimates`: the closed-form estimates the doc cites, tested, with a check that the
+      doc carries the task's table verbatim.
+- [x] Overview: what the system does, the target scale table, the goals in priority order.
+- [x] Components: crawler workers, frontier and seen-set shards, coordination group, chunk store,
       manifest, repair loop, serve path, redeploy; for each, its job, the state it owns, where that
       state lives, and how it fails and recovers.
-- [ ] How it works, end to end, each a Mermaid diagram with prose, rendered and checked:
-  - [ ] crawl from the seed to the completion signal;
-  - [ ] a file becoming chunks on nodes;
-  - [ ] a client read with verification;
-  - [ ] repair after a node goes offline and comes back;
-  - [ ] redeploying the site from the nodes.
-- [ ] Consistency model: what each piece of shared state guarantees and why that suffices.
-- [ ] Failure handling: the 10% offline churn, corrupt bytes, duplicate crawls, crawler traps.
-- [ ] The answer to each hard problem, linked to the ADR that decides it.
-- [ ] The simulation: how the fleet, corpus and network run, and how the proxy reaches full-scale
+- [x] How it works, end to end, each a Mermaid diagram with prose:
+  - [x] crawl from the seed to the completion signal;
+  - [x] a file becoming chunks on nodes;
+  - [x] a client read with verification;
+  - [x] repair after a node goes offline and comes back;
+  - [x] redeploying the site from the nodes.
+- [x] Consistency model: what each piece of shared state guarantees and why that suffices.
+- [x] Failure handling: the 10% offline churn, corrupt bytes, duplicate crawls, crawler traps.
+- [x] The answer to each hard problem, with what decides it.
+- [x] The simulation: how the fleet, corpus and network run, and how the proxy reaches full-scale
       behavior (techniques and validation).
-- [ ] Open decisions shown as open, with their options, until their ADRs land.
-- [ ] Delivery note, commit on `002-design-doc`, fast-forward `main`, and push both, each on request.
+- [x] Open decisions shown as open, with their options, until their ADRs land.
+- [x] Docs index, Terms, architecture, `CLAUDE.md` and README updated for the design doc.
+- [x] Types rule (`docs/rules/types.md`), added during review; code moved to `types/` files, with
+      literal rule and check names, enforced by structure tests and `lint:security`.
+- [x] Check by hand: the five diagrams render and read top to bottom.
+- [x] Check by hand: the design doc reads clearly for a newcomer and for a blog reader.
+- [ ] Check by hand after the push: the diagrams on GitHub, in light and dark mode.
+- [x] Delivery note ([2026-11-30](docs/notes/2026-11-30-design-doc.md)).
+- [ ] On request: commit on `002-design-doc`; after review, fast-forward `main`; push both on a
+      further request.
 
 ## Decisions
 

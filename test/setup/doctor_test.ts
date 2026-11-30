@@ -1,12 +1,6 @@
 import { deepStrictEqual, strictEqual } from "node:assert/strict";
-import {
-  checkDeno,
-  checkPlatform,
-  doctorPassed,
-  type Machine,
-  runDoctor,
-  type Status,
-} from "../../src/setup/doctor.ts";
+import { checkDeno, checkPlatform, doctorPassed, runDoctor } from "../../src/setup/doctor.ts";
+import type { Check, Machine, Status } from "../../src/setup/types/doctor.ts";
 
 const M1: Machine = { os: "darwin", arch: "aarch64", denoVersion: "2.9.8" };
 
@@ -26,7 +20,7 @@ Deno.test("doctor runs the checks in the order docs/requirements.md lists them",
 });
 
 Deno.test("doctor fails only on a failed check", () => {
-  const c = (status: Status): { name: string; status: Status; detail: string } => ({
+  const c = (status: Status): Check => ({
     name: "x",
     status,
     detail: "",

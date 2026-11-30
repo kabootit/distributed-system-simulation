@@ -4,8 +4,9 @@ A local simulation of a distributed web archive on one machine: crawl a syntheti
 billion assets once, store it across a fleet of about 100,000 unreliable nodes with no central
 storage, serve verified reads under churn, and redeploy the site from the nodes. Results must hold at
 full scale, reached by proxy. The approved plan is
-[docs/plans/2026-11-30-project-plan.md](docs/plans/2026-11-30-project-plan.md); the system design
-doc, `docs/design.md`, comes next. No simulation code exists yet.
+[docs/plans/2026-11-30-project-plan.md](docs/plans/2026-11-30-project-plan.md), and the system
+design, with every decision still open, is [docs/design.md](docs/design.md). No simulation code
+exists yet.
 
 ## Always
 
@@ -33,6 +34,9 @@ doc, `docs/design.md`, comes next. No simulation code exists yet.
 - **Smallest surface that does the job.** [docs/rules/minimal-surface.md](docs/rules/minimal-surface.md)
 - **Every function states its return type, and nothing is `any`;** `deno task lint` enforces it.
   [docs/rules/return-types.md](docs/rules/return-types.md)
+- **Types apart from code:** every `type` and `interface` in a `types/` file named after its module,
+  imported with `import type`; closed sets as literal types; outside data typed at one boundary.
+  [docs/rules/types.md](docs/rules/types.md)
 - **Declarative Deno code:** expressions over accumulating loops, data over repeated statements, a
   small generator plus iterator helpers for a stepwise sequence; a measured hot loop may stay a loop.
   [docs/rules/declarative-style.md](docs/rules/declarative-style.md)
@@ -49,6 +53,7 @@ The rules by subject, and when each one applies:
 | [docs/rules/security-first.md](docs/rules/security-first.md) | touching `deno.json` permissions, `.claude/settings.json`, anything that writes files, or anything that executes a binary |
 | [docs/rules/verify-derived-values.md](docs/rules/verify-derived-values.md) | reporting any number from the simulation, or writing a report format |
 | [docs/rules/declarative-style.md](docs/rules/declarative-style.md) | writing or changing Deno code |
+| [docs/rules/types.md](docs/rules/types.md) | declaring or changing a type, interface, cast or data boundary |
 
 ## Skills
 
@@ -64,6 +69,7 @@ The tasks available so far; more arrive with each step of the plan:
 | task | what it does |
 | --- | --- |
 | `deno task doctor` | check every requirement in docs/requirements.md (Deno version, platform) |
+| `deno task estimates` | print the closed-form estimates docs/design.md cites; paste a changed table into the doc, or the tests fail |
 | `deno task lint` | fmt check, lint, type-check, tests, `lint:docs`, `lint:security`. Run before every commit |
 | `deno task lint:docs` | the mechanical docs rules |
 | `deno task lint:security` | the mechanical security invariants |
@@ -78,6 +84,8 @@ src/             Deno, grouped by concern; no loose files (test/structure_test.t
   shared/        task.ts (the runner), deno_version.ts, repo_files.ts
   lint/          docs.ts, security.ts
   setup/         doctor.ts
+  analysis/      estimates.ts (closed-form estimates for docs/design.md)
+  */types/       each module's types and interfaces, one file per module, named after it
 test/            mirrors src/ (test/lint/docs_test.ts tests src/lint/docs.ts), plus structure_test.ts
 docs/            rules, ADRs, plans, delivery notes, manual tests; start at docs/README.md
 .claude/         committed settings (deny and ask lists) and skills
