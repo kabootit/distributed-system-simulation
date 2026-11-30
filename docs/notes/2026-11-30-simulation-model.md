@@ -11,8 +11,8 @@ description: "ADR-0002 decides the simulation model (task A): one deterministic 
 
 ## Status
 
-**Built, lint passing, checked by hand, committed on the branch `003-simulation-model`** (from
-`main` at `4629e73`). The fast-forward of `main` and the push wait for explicit requests.
+**Built, lint passing, checked by hand, committed and pushed** to the public GitHub repo, on the
+branch `003-simulation-model` (from `main` at `4629e73`) and on `main`, which fast-forwards to it.
 
 | Piece | State |
 | --- | --- |
@@ -96,12 +96,18 @@ Commands run on 2026-11-30, Deno 2.9.8 on an M1 Max:
   it does not need, nothing touches the network, writes files or runs a process, and history holds
   no attribution, private email, `runs/`, `build/` or `.vscode/`.
 
-Checked by hand (2026-11-30), both passed:
+Checked by hand (2026-11-30), all three passed:
 
 1. The ADR's defaults read as reasonable for consumer devices.
 2. The design doc's two decided rows, its intro and its Simulation section read clearly.
+3. After the push, the ADR and the design doc read well on GitHub.
 
 Still to check by hand: nothing for this deliverable.
+
+After the push, a reread of `docs/architecture.md` found two stale lines, fixed in the closing
+commit: its last paragraph said the first data shape would bring Zod, though this deliverable's
+in-process shapes are plain TypeScript types (Zod belongs at the boundary for outside data), and its
+list of structure rules lacked the one for typed object constants, added in Deliverable 2.
 
 ## Follow-ups
 

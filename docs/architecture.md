@@ -29,6 +29,11 @@ The rules, enforced by `test/structure_test.ts`:
 - **Types apart from code** ([types.md](rules/types.md)): a module's types and interfaces live in a
   `types/` folder beside it, in a file named after it (`src/lint/types/docs.ts` for
   `src/lint/docs.ts`), and a types file holds nothing else.
+- **Object constants state their type:** a top-level object constant names its type
+  (`DEFAULT_FLEET: FleetConfig`) instead of leaving it to inference.
 
-The first data shape adds `src/model/schemas.ts`, the one place every data shape lives as a Zod
-schema ([toolchain.md](rules/toolchain.md)).
+Shapes that stay inside the process, such as `FleetConfig` and `ChurnStats`, are TypeScript types
+in those `types/` files. Data that enters from outside the process gets a Zod schema in
+`src/model/schemas.ts` at its one boundary ([toolchain.md](rules/toolchain.md),
+[types.md](rules/types.md)); the run configuration file is the first, and `FleetConfig` becomes the
+shape its schema produces.

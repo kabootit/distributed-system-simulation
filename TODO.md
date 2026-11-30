@@ -83,8 +83,9 @@ ADR-0002 and the spike that measures it
 - [x] Delivery note ([2026-11-30](docs/notes/2026-11-30-simulation-model.md)).
 - [x] Check by hand: the ADR's defaults read as reasonable, and the design doc's changes read
       clearly.
-- [ ] On request: commit on `003-simulation-model`; after review, fast-forward `main`; push both on
+- [x] On request: commit on `003-simulation-model`; after review, fast-forward `main`; push both on
       a further request.
+- [x] Check by hand after the push: the ADR and the design doc on GitHub.
 
 ## Decisions
 
