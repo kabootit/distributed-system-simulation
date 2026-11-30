@@ -1,0 +1,151 @@
+# TODO
+
+Every task the [project plan](docs/plans/2026-11-30-project-plan.md) lists, in its order of work, as
+of 2026-11-30. Mark a task done with `[x]` instead of deleting it, and link the delivery note that
+records it.
+
+## Deliverable 1: project setup
+
+Branch `001-project-setup`. Recorded in the [project setup delivery note](docs/notes/2026-11-30-project-setup.md):
+
+- [x] 0. Handover: copy the memory note, rename the folder, open it in a new VS Code window.
+- [x] 1. Confirm the folder path and read the plan.
+- [x] 2. Read the template's source for each carried-over file and write the adapted version.
+- [x] 3. Run `deno task lint` until it passes, and `deno task doctor`.
+- [x] 4. Run the docs-review and security-audit skills, and fix what they find.
+- [x] 5. Write the delivery note.
+- [x] 6. Stop and report what to check by hand.
+- [x] Check by hand: the README and `CLAUDE.md` read correctly for a newcomer to the repo.
+- [x] Check by hand: the docs render in VS Code's preview (tables, footnotes, links from
+      `docs/README.md`).
+- [x] Check by hand: in a Claude Code session started here, `.claude/settings.json` takes effect
+      (`curl` refuses, `git commit` prompts).
+- [x] 7. On request: `git init`, create the branch `001-project-setup`, show the first commit
+      message, and commit there.
+- [ ] 7. After review: point `main` at the same commit.
+- [ ] 8. On an explicit yes: `gh repo create kabootit/distributed-system-simulation --public` and add
+      the remote; on a further explicit yes, push `001-project-setup` and `main`.
+- [ ] Decide at repo creation whether the GitHub repo takes issues and pull requests, and confirm
+      its "automatically delete head branches" setting is off, so deliverable branches stay.
+
+## Deliverable 2: the system design doc
+
+`docs/design.md`, linked from `docs/README.md`, written before any simulation code
+([plan](docs/plans/2026-11-30-project-plan.md#order-of-work)):
+
+- [ ] Branch `002-design-doc` from `main`.
+- [ ] Overview: what the system does, the target scale table, the goals in priority order.
+- [ ] Components: crawler workers, frontier and seen-set shards, coordination group, chunk store,
+      manifest, repair loop, serve path, redeploy; for each, its job, the state it owns, where that
+      state lives, and how it fails and recovers.
+- [ ] How it works, end to end, each a Mermaid diagram with prose, rendered and checked:
+  - [ ] crawl from the seed to the completion signal;
+  - [ ] a file becoming chunks on nodes;
+  - [ ] a client read with verification;
+  - [ ] repair after a node goes offline and comes back;
+  - [ ] redeploying the site from the nodes.
+- [ ] Consistency model: what each piece of shared state guarantees and why that suffices.
+- [ ] Failure handling: the 10% offline churn, corrupt bytes, duplicate crawls, crawler traps.
+- [ ] The answer to each hard problem, linked to the ADR that decides it.
+- [ ] The simulation: how the fleet, corpus and network run, and how the proxy reaches full-scale
+      behavior (techniques and validation).
+- [ ] Open decisions shown as open, with their options, until their ADRs land.
+- [ ] Delivery note, commit on `002-design-doc`, fast-forward `main`, and push both, each on request.
+
+## Decisions
+
+Each as an ADR, with its own plan in plan mode where the plan says so, and the design doc updated
+with each. Each plan names its deliverable's branch, numbered on from `003`:
+
+- [ ] Task A, the simulation model: discrete-event or scaled real time, per-node state, the network
+      and message model.
+- [ ] Task B, the corpus generator: size distribution, link structure, dedup opportunities, the mess
+      and its shares, ground-truth labels.
+- [ ] Task D, full scale by proxy: the technique behind each task C measurement, and its validation.
+- [ ] Replication factor k, justified explicitly.
+- [ ] Frontier and seen-set consistency, justified explicitly.
+- [ ] Store: content-addressed and immutable, or the alternative.
+- [ ] Chunks: fixed-size or content-defined, and the per-file manifest.
+- [ ] Placement: consistent-hash ring, or a placement table or directory.
+- [ ] Coordination: a small Raft group, or none (gossip or DHT).
+- [ ] Durability: k-way replication with a repair loop, or erasure coding.
+- [ ] Ingress: through any online node, or direct to the chunk holders.
+- [ ] Hard problem: files larger than a node (splitting, placement by free space, reassembly and
+      verification).
+- [ ] Hard problem: the round trip (what the crawl captures, how a request for the original URL
+      becomes the right bytes and headers).
+- [ ] Hard problem: small objects at scale (packing, and its effect on dedup and repair).
+- [ ] Hard problem: the manifest as big data (distributed, replicated, repaired).
+- [ ] Hard problem: corrupt or wrong bytes (verify every read, replace a bad copy).
+- [ ] Hard problem: crawl edge cases (canonicalization, many URLs per content, redirect chains,
+      endless generated pages).
+- [ ] Hard problem: knowing when the crawl ends, while workers and frontier owners join and leave.
+- [ ] Hard problem: simulation limits (100,000 actors and a billion virtual assets in one machine's
+      memory and time).
+- [ ] Every run-variable default the plan marks "ADR".
+
+## Additional tech
+
+Each candidate through the [toolchain process](docs/rules/toolchain.md#additional-tech-and-algorithms):
+spike, ADR, requirements entry, go-ahead.
+
+- [ ] Consensus library (Raft or similar) with injectable transport and clock, if the design needs
+      consensus.
+- [ ] celld: reference design for single-owner state and fencing, or a small real-time cross-check.
+- [ ] Rivet: reference for actor placement and hibernation; Epoxy as a consensus reference.
+- [ ] Terse Durable Actors: reference for on-demand load and persisted fields.
+- [ ] Object-storage-native leads: SlateDB, Tonbo, Graft, wal3 (only with a simulated storage
+      backend); the S3 WAL Collection's TLA+ specifications for checking the design formally.
+- [ ] Hashing: SHA-256 or BLAKE3.
+- [ ] Erasure coding, if the design chooses it over replication.
+- [ ] Quantile sketches for tail latency.
+- [ ] Charting for the report.
+- [ ] Zod 4 (`jsr:@zod/zod@4`), asking before the install, with the first data shape in
+      `src/model/schemas.ts`.
+
+## Build
+
+The plan's steps 3 to 5, plus the runs, reports and validation they need, each deliverable on its
+own `NNN-<slug>` branch:
+
+- [ ] Step 3: stand up the fleet simulation (task A) before any crawl logic.
+- [ ] Step 3: stand up the synthetic corpus (task B): every asset a pure function of (seed, asset
+      id).
+- [ ] Corpus statistics check: a default sample of about 10 million ids, and an optional exact pass
+      over all 1 billion.
+- [ ] First measurement: events per second and bytes per asset on this machine; revise the resource
+      budget (16 GB, minutes) and drop its "unvalidated" label only where the measurement supports it.
+- [ ] Run configuration: one Zod schema (names, units, defaults, ranges), JSON config files, presets
+      (`target`, `quick`, `harsh-churn`), `--set` overrides, sweeps; same configuration and seed give
+      the same results.
+- [ ] Run output: `runs/<time>-<name>/` with `config.json`, `results.json` (Zod schema) and
+      `report.md` (configuration differences, task C metrics, pass or fail per goal, technique and
+      validation per number, the run's own cost).
+- [ ] `deno task compare <run> <run> ...`, and charts of each metric against a swept variable.
+- [ ] Step 4: the crawl.
+- [ ] Step 4: the chunked store.
+- [ ] Step 4: the serve path.
+- [ ] Step 4: the repair loop.
+- [ ] Task C, measured at each step: crawl completeness, dedup correctness, durability under churn,
+      recovery time, read availability, read tail latency.
+- [ ] Step 5: the redeploy path, and round-trip fidelity against the synthetic original (same bytes,
+      content type and redirect behavior for every URL).
+- [ ] Validate each proxy technique against full fidelity at the largest scale where both fit, within
+      a stated tolerance.
+- [ ] Closed-form estimates beside every simulated value.
+- [ ] Rare events (permanent loss) from exact analysis plus importance sampling.
+- [ ] Opt-in full-fidelity run at full scale, printing its expected time and memory first.
+- [ ] What done looks like: a crawl task, a serve-and-verify task, a redeploy-and-check task, and a
+      report whose every number holds at the target scale and names its technique and validation.
+
+## Tooling
+
+- [ ] With the first simulation task: `lint:security` checks that no simulation task holds
+      `--allow-net` and that its `--allow-write` names `runs` only.
+
+## Untested
+
+- [ ] Clean-machine setup: confirm `docs/requirements.md` is complete on a Mac or user account
+      without Deno.
+- [ ] Other platforms: Deno runs on Linux and Intel Macs, and `doctor` only warns there; no run has
+      tried either.

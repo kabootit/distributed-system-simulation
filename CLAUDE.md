@@ -1,0 +1,85 @@
+# distributed-system-simulation
+
+A local simulation of a distributed web archive on one machine: crawl a synthetic static site of about a
+billion assets once, store it across a fleet of about 100,000 unreliable nodes with no central
+storage, serve verified reads under churn, and redeploy the site from the nodes. Results must hold at
+full scale, reached by proxy. The approved plan is
+[docs/plans/2026-11-30-project-plan.md](docs/plans/2026-11-30-project-plan.md); the system design
+doc, `docs/design.md`, comes next. No simulation code exists yet.
+
+## Always
+
+- **Security first:** default-deny, scoped Deno flags, no network in the simulation, writes only to
+  `runs/`. [docs/rules/security-first.md](docs/rules/security-first.md)
+- **Install nothing without asking.** [docs/requirements.md](docs/requirements.md) lists every
+  requirement, and `deno task doctor` checks them. Every task requires Deno **2.9.8** or later and
+  checks it first (`MIN_DENO` in `src/shared/deno_version.ts`). A library beyond the base stack
+  needs a spike, an ADR and a go-ahead. [docs/rules/toolchain.md](docs/rules/toolchain.md)
+- **Git only when asked:** `git add`, `commit` and `push` only on an explicit request; show the message
+  first; **no AI attribution anywhere.** Creating the GitHub repo or changing a remote needs its own
+  explicit yes. Each deliverable works on its own branch, `NNN-<slug>` in delivery order
+  (`001-project-setup`), never deleted or rewritten once pushed. [docs/rules/git.md](docs/rules/git.md)
+- **Make the change, say what to check, and wait.** A long or full-scale run starts only when asked,
+  with its expected time and memory stated first. Write manual tests longer than a few steps in
+  `docs/manual-tests/`. [docs/rules/working-together.md](docs/rules/working-together.md)
+- **Work visibly:** file changes through the Edit tool; analysis the docs cite becomes tested tooling
+  (a `deno task`); name any other one-off script with its full path and purpose when it runs.
+  [docs/rules/working-together.md](docs/rules/working-together.md)
+- **Verify before stating:** check a derived value against an observable before reporting it as
+  fact; every reported number names its technique and validation, or says "unvalidated".
+  [docs/rules/verify-derived-values.md](docs/rules/verify-derived-values.md)
+- **No em dashes, impersonal, active voice, plain and specific.**
+  [docs/rules/writing-style.md](docs/rules/writing-style.md)
+- **Smallest surface that does the job.** [docs/rules/minimal-surface.md](docs/rules/minimal-surface.md)
+- **Every function states its return type, and nothing is `any`;** `deno task lint` enforces it.
+  [docs/rules/return-types.md](docs/rules/return-types.md)
+- **Declarative Deno code:** expressions over accumulating loops, data over repeated statements, a
+  small generator plus iterator helpers for a stepwise sequence; a measured hot loop may stay a loop.
+  [docs/rules/declarative-style.md](docs/rules/declarative-style.md)
+
+## Read before
+
+The rules by subject, and when each one applies:
+
+| File | Read before |
+| --- | --- |
+| [docs/rules/docs.md](docs/rules/docs.md) | writing or editing any doc, ADR, plan, delivery note or manual test |
+| [docs/rules/tests.md](docs/rules/tests.md) | adding or moving a test |
+| [docs/rules/toolchain.md](docs/rules/toolchain.md) | adding a tool, task, import, library or language |
+| [docs/rules/security-first.md](docs/rules/security-first.md) | touching `deno.json` permissions, `.claude/settings.json`, anything that writes files, or anything that executes a binary |
+| [docs/rules/verify-derived-values.md](docs/rules/verify-derived-values.md) | reporting any number from the simulation, or writing a report format |
+| [docs/rules/declarative-style.md](docs/rules/declarative-style.md) | writing or changing Deno code |
+
+## Skills
+
+- `docs-review` ([.claude/skills/docs-review/SKILL.md](.claude/skills/docs-review/SKILL.md)): run on
+  every docs change.
+- `security-audit` ([.claude/skills/security-audit/SKILL.md](.claude/skills/security-audit/SKILL.md)):
+  run after a change to permissions or dependencies, and before publishing.
+
+## Tasks
+
+The tasks available so far; more arrive with each step of the plan:
+
+| task | what it does |
+| --- | --- |
+| `deno task doctor` | check every requirement in docs/requirements.md (Deno version, platform) |
+| `deno task lint` | fmt check, lint, type-check, tests, `lint:docs`, `lint:security`. Run before every commit |
+| `deno task lint:docs` | the mechanical docs rules |
+| `deno task lint:security` | the mechanical security invariants |
+| `deno task test` | the test suite in `test/` |
+| `deno task check` | type-check |
+
+## Layout
+
+```text
+src/             Deno, grouped by concern; no loose files (test/structure_test.ts)
+  tasks/         one entry point per deno task: `await runTask(main)`; the only code that exits
+  shared/        task.ts (the runner), deno_version.ts, repo_files.ts
+  lint/          docs.ts, security.ts
+  setup/         doctor.ts
+test/            mirrors src/ (test/lint/docs_test.ts tests src/lint/docs.ts), plus structure_test.ts
+docs/            rules, ADRs, plans, delivery notes, manual tests; start at docs/README.md
+.claude/         committed settings (deny and ask lists) and skills
+runs/            simulation run output, one folder per run; gitignored
+```

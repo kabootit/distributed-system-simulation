@@ -1,0 +1,10 @@
+# Build output
+/build/
+
+# Simulation run output: one folder per run, with its config, results and report
+/runs/
+
+# Claude Code's per-machine permission approvals; the shared settings are .claude/settings.json
+.claude/settings.local.json
+
+.DS_Store
