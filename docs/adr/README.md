@@ -6,3 +6,4 @@ join this list; `lint:docs` fails on an ADR that this list does not link or that
 | ADR | Decision | Status |
 | --- | --- | --- |
 | [0001](0001-project-conventions.md) | Conventions from a template project, enforced in the repo; MIT and open source | active |
+| [0002](0002-simulation-model.md) | Simulation model: discrete-event time, a typed-array fleet, renewal churn | active |

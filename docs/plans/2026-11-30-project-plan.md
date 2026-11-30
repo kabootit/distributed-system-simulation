@@ -295,10 +295,13 @@ the default:
 | --- | --- | --- |
 | Fleet | `nodeCount` | 100,000 |
 | Fleet | `offlineFraction` | 0.10 |
-| Fleet | `offlineDuration` (how long a node stays offline before it returns) | ADR |
+| Fleet | `offlineDuration` (how long a node stays offline before it returns) | 4 hours, mean (ADR-0002) |
+| Fleet | `offlineDistribution` (the shape of offline periods: `lognormal` or `exponential`) | `lognormal` (ADR-0002) |
+| Fleet | `offlineSpread` (the lognormal spread of offline periods) | 1.5 (ADR-0002) |
+| Fleet | `returnEmptyShare` (share of returns that come back with no data) | 0.001 (ADR-0002) |
 | Fleet | `fleetStorage` (total) | 10 PB |
-| Fleet | `nodeStorageSpread` (free space per node, including nodes too small for a 100 MB file) | ADR |
-| Fleet | `corruptionRate` (share of reads that return damaged bytes) | ADR |
+| Fleet | `nodeStorageSpread` (free space per node, including nodes too small for a 100 MB file) | lognormal, spread 2 (ADR-0002) |
+| Fleet | `corruptionRate` (share of reads that return damaged bytes) | 10^-6 (ADR-0002) |
 | Corpus | `assetCount` | 1,000,000,000 |
 | Corpus | `fileSizeMin` | 40 bytes |
 | Corpus | `fileSizeMax` | 100 MB |

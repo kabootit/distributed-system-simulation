@@ -10,8 +10,9 @@ folders so far:
 
 | folder | holds |
 | --- | --- |
-| `src/tasks/` | one thin entry point per `deno task`, each `await runTask(main)`: `doctor.ts`, `estimates.ts`, `lint_docs.ts`, `lint_security.ts` |
+| `src/tasks/` | one thin entry point per `deno task`, each `await runTask(main)`: `doctor.ts`, `estimates.ts`, `lint_docs.ts`, `lint_security.ts`, `measure_churn.ts` |
 | `src/analysis/` | `estimates.ts`, the closed-form estimates the design doc cites, behind `deno task estimates` |
+| `src/sim/` | the simulation ([ADR-0002](adr/0002-simulation-model.md)): `random.ts` (seeded streams and samplers), `event_queue.ts` (the discrete-event heap), `fleet.ts` (node state and churn) |
 | `src/shared/` | `task.ts` (the runner), `deno_version.ts` (`MIN_DENO`), `repo_files.ts` (the repo walker) |
 | `src/lint/` | `docs.ts` and `security.ts`, the mechanical checks behind `lint:docs` and `lint:security` |
 | `src/setup/` | `doctor.ts`, the checks behind `deno task doctor` |

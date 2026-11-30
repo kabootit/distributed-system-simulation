@@ -71,11 +71,28 @@ Deno.test("permissions: no -A and no unscoped --allow-*", () => {
   deepStrictEqual(checks(checkPermissions({ a: "deno run --allow-run x.ts --allow-net" })), [
     "permissions",
     "permissions",
+    "permissions",
   ]);
   deepStrictEqual(
     checkPermissions({ a: "deno run --allow-read=. --allow-write=runs x.ts" }),
     [],
   );
+});
+
+Deno.test("no task may reach the network, even scoped to one host", () => {
+  deepStrictEqual(checks(checkPermissions({ a: "deno run --allow-net=example.org x.ts" })), [
+    "permissions",
+  ]);
+  deepStrictEqual(checkPermissions({ a: "deno run src/tasks/measure_churn.ts" }), []);
+});
+
+Deno.test("a task writes only to runs or build", () => {
+  deepStrictEqual(checkPermissions({ a: "deno run --allow-write=runs,build x.ts" }), []);
+  for (const path of [".", "docs", "/tmp", "runs/../src", "runs/x"]) {
+    deepStrictEqual(checks(checkPermissions({ a: `deno run --allow-write=${path} x.ts` })), [
+      "permissions",
+    ], path);
+  }
 });
 
 Deno.test("a runnable binary is named by absolute path or by its ./build/ path", () => {

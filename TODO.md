@@ -66,13 +66,33 @@ Branch `001-project-setup`. Recorded in the [project setup delivery note](docs/n
 - [x] On request: commit on `002-design-doc`; after review, fast-forward `main`; push both on a
       further request.
 
+## Deliverable 3: the simulation model (task A)
+
+ADR-0002 and the spike that measures it
+([deliverable plan](docs/plans/2026-11-30-simulation-model.md)):
+
+- [x] Branch `003-simulation-model` from `main`.
+- [x] Plan in plan mode, approved, saved as `docs/plans/2026-11-30-simulation-model.md`.
+- [x] The spike: seeded random streams and samplers, the event queue, the fleet and its churn, with
+      tests.
+- [x] `deno task measure:churn`: run both downtime distributions at 100,000 nodes and record the
+      throughput, memory per node and observed offline share.
+- [x] ADR-0002 from the results, with each default and its reasoning.
+- [x] Design doc, project plan run variables, docs index, architecture and `CLAUDE.md` updated.
+- [x] `docs-review` and `security-audit` skills run, findings fixed.
+- [x] Delivery note ([2026-11-30](docs/notes/2026-11-30-simulation-model.md)).
+- [x] Check by hand: the ADR's defaults read as reasonable, and the design doc's changes read
+      clearly.
+- [ ] On request: commit on `003-simulation-model`; after review, fast-forward `main`; push both on
+      a further request.
+
 ## Decisions
 
 Each as an ADR, with its own plan in plan mode where the plan says so, and the design doc updated
 with each. Each plan names its deliverable's branch, numbered on from `003`:
 
-- [ ] Task A, the simulation model: discrete-event or scaled real time, per-node state, the network
-      and message model.
+- [x] Task A, the simulation model: discrete-event or scaled real time, per-node state, the network
+      and message model (Deliverable 3, above; [ADR-0002](docs/adr/0002-simulation-model.md)).
 - [ ] Task B, the corpus generator: size distribution, link structure, dedup opportunities, the mess
       and its shares, ground-truth labels.
 - [ ] Task D, full scale by proxy: the technique behind each task C measurement, and its validation.
@@ -154,8 +174,10 @@ own `NNN-<slug>` branch:
 
 ## Tooling
 
-- [ ] With the first simulation task: `lint:security` checks that no simulation task holds
-      `--allow-net` and that its `--allow-write` names `runs` only.
+- [x] With the first simulation task: `lint:security` checks that no simulation task holds
+      `--allow-net` and that its `--allow-write` names `runs` only. Done with `measure:churn`
+      (Deliverable 3): no task may hold `--allow-net`, and write grants may name only `runs` or
+      `build`.
 
 ## Untested
 

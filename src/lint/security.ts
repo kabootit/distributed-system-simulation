@@ -137,8 +137,23 @@ export function checkPermissions(tasks: Record<string, string>): Finding[] {
       ),
     ...[...command.matchAll(/--allow-[a-z-]+(?![=a-z-])/g)]
       .map((m) => finding(`task "${task}" grants blanket ${m[0]}`)),
+    // security-first.md: the simulation never touches the network, and no task needs it.
+    ...(/--allow-net\b/.test(command)
+      ? [finding(`task "${task}" grants network access; no task may hold --allow-net`)]
+      : []),
+    // security-first.md: writes go only to the run-output folder or build output.
+    ...[...command.matchAll(/--allow-write=(\S+)/g)]
+      .flatMap(([, list]) => list.split(",").filter((path) => !WRITABLE.has(path)))
+      .map((path) =>
+        finding(
+          `task "${task}" may write to "${path}"; only ${[...WRITABLE].join(" and ")} allowed`,
+        )
+      ),
   ]);
 }
+
+/** The only folders a task may write to: simulation runs and build output (security-first.md). */
+export const WRITABLE: ReadonlySet<string> = new Set(["runs", "build"]);
 
 // --- Claude Code settings --------------------------------------------------
 

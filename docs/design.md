@@ -4,9 +4,10 @@ What the distributed web archive does, the parts it has, and how they work toget
 of the seed page to a site redeployed from the fleet. Read it to understand the system before reading
 the code, or to see which decisions are still open and what each one trades.
 
-**The doc explains; the ADRs decide.** Every decision below is **open**: the doc describes the
-project plan's candidate design as the baseline, names the main alternative at each point, and says
-which ADR will decide it. When an ADR lands, this doc changes with it. The problem statement, target
+**The doc explains; the ADRs decide.** Most decisions below are still **open**: for those, the doc
+describes the project plan's candidate design as the baseline, names the main alternative, and says
+which ADR will decide it. Decided rows say so and link their ADR, and the doc changes with each ADR
+that lands. The problem statement, target
 scale and run variables live in the [project plan](plans/2026-11-30-project-plan.md#the-challenge);
 this doc does not repeat them beyond what a reader needs here.
 
@@ -45,7 +46,8 @@ The goals, in priority order:
 ## Decisions at a glance
 
 Each design decision, the baseline this doc describes, the main alternative, and what the choice
-trades. All of them are open; each row names the work that decides it. [Components](#components)
+trades. Each open row names the work that decides it; a decided row says **decided** and links
+its ADR. [Components](#components)
 explains each part the table names, and the [Terms](README.md#terms) table defines the vocabulary
 (ring, holder, fencing token, pack block). The two with the most leverage
 on the measured results are the redundancy scheme (with its replication factor k) and the
@@ -62,8 +64,8 @@ consistency of the frontier.
 | Frontier and seen-set | sharded by hash of the canonical URL, one owner per shard under a fenced lease, duplicates tolerated | a consensus group per shard, exactly-once | cheap coordination; against an occasional duplicate fetch | ADR |
 | Coordination | a small consensus group for leases, fencing tokens, the completion watermark and the root hash | none: gossip or a DHT only | a clean completion signal; against a group that can lose its majority | ADR |
 | Ingress | the client asks any online node, which fetches and verifies for it | the client fetches chunks from holders directly | one simple entry point; against an extra hop | ADR |
-| A returning node's data | intact: a node that returns still holds what it held | some nodes return empty | whether offline means unavailable or lost | task A ADR |
-| Simulation model | discrete-event, virtual time | real time, scaled | speed and determinism; against realism of timing | task A ADR |
+| A returning node's data | **decided:** intact, except that a share `returnEmptyShare` (default 0.001) comes back empty | always intact; some never return | real loss to repair, so durability gets tested; against the premise taken literally | [ADR-0002](adr/0002-simulation-model.md), active |
+| Simulation model | **decided:** one deterministic discrete-event loop in virtual microseconds, the fleet in typed arrays, renewal churn with lognormal downtime | real time, scaled | speed and determinism (measured: about 5 million churn events a second); against realism of timing | [ADR-0002](adr/0002-simulation-model.md), active |
 | Corpus generator | every asset a pure function of (seed, asset id) | a stored, pre-generated graph | a billion assets with nothing stored; against free-form structure | task B ADR |
 | Full scale by proxy | the plan's six techniques, each validated against full fidelity | smaller runs, extrapolated | results that hold at full scale; against the cost of validation | task D ADR |
 
@@ -147,7 +149,8 @@ and recovers. Every component runs on fleet nodes; nothing runs anywhere else.
 - **Where:** every node, for the key ranges next to its own.
 - **Failure and recovery:** the loop is idempotent: running it twice, or on two nodes at once, makes
   the same copies. The grace period keeps the 10% that is always briefly offline from triggering
-  constant repair; its length is a task A decision, since it depends on how long nodes stay away.
+  constant repair; the redundancy ADR sets its length against how long nodes stay away, a 4-hour
+  mean with a long tail ([ADR-0002](adr/0002-simulation-model.md#defaults)).
 
 ### Serve path
 
@@ -352,15 +355,17 @@ The project plan's hard problems, each with the baseline answer and what decides
 | Corrupt or wrong bytes | hash on every read and write, scrubbing, replacement from a good copy | ADR on redundancy and repair |
 | Crawl edge cases | canonicalization, scope rules, per-pattern budgets, ground-truth measurement | ADR on the crawler |
 | Knowing when the crawl ends | counted messages, two equal idle snapshots, recorded by the coordination group | ADR on coordination |
-| Simulation limits | the six proxy techniques, each validated ([The simulation](#the-simulation)) | task A, B and D ADRs |
+| Simulation limits | the six proxy techniques, each validated ([The simulation](#the-simulation)); the model itself measured at about 5 million events a second and 50 bytes a node | [ADR-0002](adr/0002-simulation-model.md) (decided), then the task B and D ADRs |
 
 ## Estimates
 
 Closed-form numbers that argue for and against the baseline. All of them are **unvalidated**: they
 assume independent failures at the plan's offline fraction, f = 0.1, and count per billion (N = 10^9)
-chunks, objects or keys. They describe availability at one instant, not loss: if a returning node
-keeps its data (a task A decision), an offline copy is only unavailable, and permanent loss comes
-only from corruption or a node that returns empty, which the simulation models. Run
+chunks, objects or keys. They describe availability at one instant, not loss: a returning node
+keeps its data except for a small share that comes back empty
+([ADR-0002](adr/0002-simulation-model.md#churn-and-returning-nodes)), so an offline copy is usually
+only unavailable, and permanent loss comes from corruption or an empty return, which the simulation
+models. Run
 `deno task estimates` to print the table; `test/analysis/estimates_test.ts` fails when this copy and
 the task's output differ.
 
@@ -412,14 +417,17 @@ The whole system runs in one Deno process on one machine: the fleet, the corpus,
 clients. The [project plan](plans/2026-11-30-project-plan.md#simulating-the-target-scale-by-proxy)
 sets out how it reaches full scale; in short:
 
-- **The fleet** is 100,000 simulated nodes in typed arrays (one array per field, no object per node),
-  with churn drawn from the configured offline fraction and return times. Task A decides the model
-  and its details.
+- **The fleet** is 100,000 simulated nodes in typed arrays (one array per field, 29 bytes a node, no
+  object per node). Each node alternates online and offline periods, offline ones lognormal by
+  default, and a small share of returns comes back empty
+  ([ADR-0002](adr/0002-simulation-model.md)). Measured at full scale: about 5 million churn events
+  a second, and an offline share within 0.0005 of the target.
 - **The corpus** is a pure function of (seed, asset id): sizes, hashes, links, mess and ground-truth
   labels come out of integer hashing on demand, and only sampled assets get real bytes, in memory.
   Task B decides the generator.
 - **The network** is a model inside the process: a message from one node to another arrives after a
-  modeled delay, or never, if the receiver is offline. Bandwidth is not a variable.
+  lognormal delay (median 50 ms), or never, if the receiver is offline. Bandwidth is not a variable
+  ([ADR-0002](adr/0002-simulation-model.md#network-and-messages)).
 - **Time** is virtual: a discrete-event loop jumps from one event to the next, so idle periods cost
   nothing.
 - **Full scale by proxy:** virtual bytes, implicit state, compact state, discrete-event time,

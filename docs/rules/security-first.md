@@ -18,11 +18,12 @@ a lockfile nobody reads.
   other form is a binary this repo builds, named by its repo-relative path under `./build/`.
   `lint:security` checks every task.
 - **No network in the simulation.** website.com is synthetic: the corpus generator produces it from a
-  seed, and no task fetches it or anything else. A simulation task holds no `--allow-net`. The
-  simulated network is a model inside the process, never a socket.
+  seed, and no task fetches it or anything else. No task holds `--allow-net`, not even for one host;
+  `lint:security` checks this. The simulated network is a model inside the process, never a socket.
 - **Writes only to the run-output folder.** A simulation task writes under `runs/` and nowhere else
-  (`--allow-write=runs`). A run's folder name comes from the time and a run name the code checks
-  first, so no configuration value can point a write outside `runs/`.
+  (`--allow-write=runs`), and a build step under `build/`; `lint:security` fails on any other write
+  grant. A run's folder name comes from the time and a run name the code checks first, so no
+  configuration value can point a write outside `runs/`.
 - **Fail closed on input.** The run configuration schema rejects an unknown variable or an
   out-of-range value before the run starts, naming the variable, rather than guessing.
 - **Install nothing without asking**, and pin what arrives: `deno.lock`, committed and frozen, holds

@@ -1,0 +1,54 @@
+/** Types for src/sim/fleet.ts. */
+
+/** How long a node stays offline: heavy-tailed by default, exponential to match closed form. */
+export type DowntimeDistribution = "lognormal" | "exponential";
+
+/** The events churn schedules. */
+export type ChurnEvent = "goOffline" | "goOnline";
+
+/**
+ * The fleet's run variables (docs/plans/2026-11-30-project-plan.md, "Run variables"), with the
+ * defaults ADR-0002 sets. Times are virtual microseconds; sizes are bytes.
+ */
+export interface FleetConfig {
+  nodeCount: number;
+  /** Long-run share of nodes offline. */
+  offlineFraction: number;
+  /** Mean length of one offline period. */
+  offlineDuration: number;
+  offlineDistribution: DowntimeDistribution;
+  /** The lognormal sigma of offline periods, when `offlineDistribution` is `lognormal`. */
+  offlineSpread: number;
+  /** Share of returns that come back with no data. */
+  returnEmptyShare: number;
+  /** Total storage across the fleet. */
+  fleetStorage: number;
+  /** The lognormal sigma of node capacities. */
+  nodeStorageSpread: number;
+  seed: number;
+}
+
+/** The fleet's state, one typed array per field and one slot per node. */
+export interface Fleet {
+  /** 1 while the node is online, 0 while offline. */
+  online: Uint8Array;
+  capacity: Float64Array;
+  used: Float64Array;
+  /** When the node next goes offline or comes back. */
+  nextTransition: Float64Array;
+  /** Increments each time the node returns empty, so an old holder record no longer matches. */
+  generation: Uint32Array;
+}
+
+/** What a churn run observed. */
+export interface ChurnStats {
+  events: number;
+  /** Virtual time covered, in microseconds. */
+  virtualTime: number;
+  /** Node-time spent offline over total node-time: the observed offline share. */
+  offlineShare: number;
+  returns: number;
+  returnsEmpty: number;
+  /** Bytes the event queue's arrays held at the end. */
+  queueBytes: number;
+}

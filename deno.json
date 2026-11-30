@@ -5,6 +5,7 @@
     "test": "deno test --quiet --allow-read=. test/",
     "doctor": "deno run src/tasks/doctor.ts",
     "estimates": "deno run src/tasks/estimates.ts",
+    "measure:churn": "deno run src/tasks/measure_churn.ts",
     "lint:docs": "deno run --allow-read=. src/tasks/lint_docs.ts",
     "lint:security": "deno run --allow-read=. src/tasks/lint_security.ts",
     "lint": "deno fmt --check && deno lint && deno task check && deno task test && deno task lint:docs && deno task lint:security"

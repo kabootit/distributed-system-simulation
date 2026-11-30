@@ -19,6 +19,7 @@ This includes `lint:security`:
 
 - the import allowlist and the absence of an import map;
 - scoped permissions on every task, and runnable binaries named by path;
+- no network grant on any task, and write grants only to `runs` or `build`;
 - the Claude Code deny and ask lists;
 - AI attribution lines;
 - home paths in code;
