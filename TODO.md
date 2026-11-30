@@ -22,11 +22,13 @@ Branch `001-project-setup`. Recorded in the [project setup delivery note](docs/n
       (`curl` refuses, `git commit` prompts).
 - [x] 7. On request: `git init`, create the branch `001-project-setup`, show the first commit
       message, and commit there.
-- [ ] 7. After review: point `main` at the same commit.
-- [ ] 8. On an explicit yes: `gh repo create kabootit/distributed-system-simulation --public` and add
+- [x] 7. After review: point `main` at the same commit.
+- [x] 8. On an explicit yes: `gh repo create kabootit/distributed-system-simulation --public` and add
       the remote; on a further explicit yes, push `001-project-setup` and `main`.
-- [ ] Decide at repo creation whether the GitHub repo takes issues and pull requests, and confirm
+- [x] Decide at repo creation whether the GitHub repo takes issues and pull requests, and confirm
       its "automatically delete head branches" setting is off, so deliverable branches stay.
+      Decided: issues, wiki, projects and discussions off (`gh repo edit`), pull requests off (web
+      settings); automatic deletion of head branches off.
 
 ## Deliverable 2: the system design doc
 

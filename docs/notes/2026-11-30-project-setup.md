@@ -10,9 +10,10 @@ description: "The repository scaffold adapted from the LLM project template: ele
 
 ## Status
 
-**Built, lint passing, checked by hand, committed on the branch `001-project-setup`; not yet
-pushed.** `main` moves to the same commit after review, and the GitHub repo and the push wait for
-explicit requests (plan step 8).
+**Built, lint passing, checked by hand, committed and pushed** to the public GitHub repo
+`kabootit/distributed-system-simulation`, on the branch `001-project-setup` and on `main`, which
+fast-forwards to it. The repo has issues, wiki, projects, discussions and pull requests turned off,
+and keeps head branches after a merge.
 
 | Piece | State |
 | --- | --- |
@@ -138,8 +139,6 @@ Still to check by hand: nothing for this deliverable.
 
 ## Follow-ups
 
-- Plan step 7's second half: point `main` at the `001-project-setup` commit after review.
-- Plan step 8: the GitHub repo and the push of both branches, each on request.
 - Add mechanical checks when the first simulation task arrives: no simulation task holds
   `--allow-net`, and its `--allow-write` names `runs` only. The rules state both; only the audit
   checks them today.
