@@ -11,8 +11,8 @@ description: "docs/design.md: the system, its components, five flows as diagrams
 
 ## Status
 
-**Built, lint passing, checked by hand, committed on the branch `002-design-doc`** (from `main` at
-`3d2bcae`). The fast-forward of `main` and the push wait for explicit requests.
+**Built, lint passing, checked by hand, committed and pushed** to the public GitHub repo, on the
+branch `002-design-doc` (from `main` at `3d2bcae`) and on `main`, which fast-forwards to it.
 
 | Piece | State |
 | --- | --- |
@@ -107,7 +107,7 @@ Commands run on 2026-11-30, Deno 2.9.8 on an M1 Max:
   touches the network, writes files or runs a process, and history holds no home paths, private
   emails, AI attribution, `runs/` or `build/`.
 
-Checked by hand (2026-11-30), both passed:
+Checked by hand (2026-11-30), all three passed:
 
 1. The five diagrams in `docs/design.md` render and read top to bottom in VS Code's preview, after
    two rounds of changes: the flowchart lost its crossing edges, and the sequence diagrams took
@@ -116,7 +116,9 @@ Checked by hand (2026-11-30), both passed:
    repo.
 2. The design doc reads clearly for a newcomer and for a blog reader.
 
-Still to check by hand: the diagrams on GitHub, in light and dark mode, once the branch reaches it.
+3. After the push, the diagrams on GitHub read well, in light and dark mode.
+
+Still to check by hand: nothing for this deliverable.
 
 ## Follow-ups
 

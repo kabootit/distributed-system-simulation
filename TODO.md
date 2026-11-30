@@ -61,9 +61,9 @@ Branch `001-project-setup`. Recorded in the [project setup delivery note](docs/n
       literal rule and check names, enforced by structure tests and `lint:security`.
 - [x] Check by hand: the five diagrams render and read top to bottom.
 - [x] Check by hand: the design doc reads clearly for a newcomer and for a blog reader.
-- [ ] Check by hand after the push: the diagrams on GitHub, in light and dark mode.
+- [x] Check by hand after the push: the diagrams on GitHub, in light and dark mode.
 - [x] Delivery note ([2026-11-30](docs/notes/2026-11-30-design-doc.md)).
-- [ ] On request: commit on `002-design-doc`; after review, fast-forward `main`; push both on a
+- [x] On request: commit on `002-design-doc`; after review, fast-forward `main`; push both on a
       further request.
 
 ## Decisions
