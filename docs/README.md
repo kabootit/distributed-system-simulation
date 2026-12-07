@@ -20,14 +20,18 @@ time; this table explains them. Terms join the table as the design introduces th
 | Term | Meaning |
 | --- | --- |
 | asset | One file of the site to mirror, at one canonical URL: a page, image, video, audio file or document |
+| at-least-once | The crawl's guarantee: a worker fetches every URL once or more, never zero times; a batch whose lease runs out goes out again, and a repeat fetch writes nothing new ([ADR-0005](adr/0005-frontier-and-seen-set.md)) |
 | backbone | The corpus's link tree: each page links to its child pages and its own resources, computed from ids, so every non-orphan asset is reachable from the seed ([ADR-0003](adr/0003-corpus-generator.md#the-id-layout)) |
+| batch | Up to 64 pending URLs a frontier shard leases to one worker for a limited time ([ADR-0005](adr/0005-frontier-and-seen-set.md#batches-and-their-leases)) |
+| canonical URL | The one form every spelling of a URL reduces to: resolved, on the one origin, lowercase, without fragment, trailing slash or tracking parameters ([ADR-0007](adr/0007-crawler-rules.md#canonical-urls)) |
 | chunk | A fixed-size, content-addressed piece of a file; in the candidate design, the unit of placement, replication and repair |
-| completion watermark | The coordination group's record that the crawl has ended, set only after termination detection passes ([design](design.md#the-crawl-from-the-seed-to-the-completion-signal)) |
+| completion watermark | The coordination group's record that the crawl has ended, set once, when every shard's quiet interval covers one instant ([ADR-0006](adr/0006-coordination-and-completion.md#the-completion-signal)) |
 | content id | The integer that names an asset's bytes: its own id, or a shared id that duplicates of the same kind have in common; it stands for the SHA-256 of virtual bytes ([ADR-0003](adr/0003-corpus-generator.md#duplicate-content)) |
 | coordination group | The few nodes that run a consensus protocol for the values that need agreement: leases, fencing tokens, the completion watermark and the mirror's root hash |
 | corpus | The synthetic website.com: every asset, link and URL a seeded generator defines, with each URL's ground-truth class |
 | cost model | Each measurement's full-fidelity work at full scale, in time and memory at rates measured on this machine, from which `auto` fidelity chooses ([ADR-0004](adr/0004-full-scale-by-proxy.md#the-cost-model)) |
 | cross-link | A page's link to a target drawn log-uniformly over the whole site, so low ids (the home page, shared navigation) draw most inbound links |
+| depth | A URL's link depth: how many links from the seed the crawl followed to first find it, which can exceed the shortest path; the depth limit is the deepest the crawl follows ([ADR-0007](adr/0007-crawler-rules.md#the-depth-limit)) |
 | episode | A chunk's degraded spell: from the moment it loses one copy until every copy is back, or all are gone; the unit of importance sampling for permanent loss ([ADR-0004](adr/0004-full-scale-by-proxy.md#permanent-loss)) |
 | fencing token | A number that increases with every lease the coordination group grants; a holder rejects a write that carries an older one, so a stale owner cannot act |
 | fidelity | How a run produces a measurement: `full`, every event of the system at full scale; `slice`, full-fidelity slices; or `auto`, full fidelity where it fits the budget and a validated proxy elsewhere (`fidelity`, [ADR-0004](adr/0004-full-scale-by-proxy.md#the-rule)) |
@@ -38,10 +42,12 @@ time; this table explains them. Terms join the table as the design introduces th
 | grace period | How long the repair loop waits after a node goes offline before copying its objects elsewhere |
 | holder | A node that stores a copy of an object; in the baseline, one of the first k successors of the object's key on the ring |
 | importance sampling | Estimating a rare event's probability by making it likely on purpose and weighting each trial down by the factor that made it likelier, so the weighted mean stays unbiased ([ADR-0004](adr/0004-full-scale-by-proxy.md#permanent-loss)) |
+| lease | A right that runs out unless renewed: a shard owner's right to serve its shard, granted by the coordination group, and a worker's right to a batch, granted by the shard ([ADR-0005](adr/0005-frontier-and-seen-set.md)) |
 | manifest | The map from every canonical URL to what the original site answered for it: status, headers, and the content's keys |
 | Merkle root | One hash that commits a whole tree of hashes: a file's chunks, or the whole mirror's manifest pages |
 | node | One simulated consumer device in the fleet: its free storage, whether it is online, and what it holds |
 | pack block | A stored object that holds many small files' bytes, so each tiny file does not pay a whole object's overhead |
+| quiet interval | The time from one idle report of a frontier shard to a later one with the same counters, during which the shard received and finished nothing ([ADR-0006](adr/0006-coordination-and-completion.md#the-completion-signal)) |
 | renewal process | The churn model: each node alternates online and offline periods, each period drawn fresh from its distribution ([ADR-0002](adr/0002-simulation-model.md#churn-and-returning-nodes)) |
 | repair loop | The background process on every node that keeps k good copies of each object and scrubs for corruption |
 | ring | The consistent-hash ring: nodes and keys hashed onto one circle, each node owning positions in proportion to its free space; a key's successors are the nodes that follow it on the circle |
@@ -93,10 +99,12 @@ Manual tests run by hand, step by step, each with its record of runs:
   [2026-11-30 Deliverable 2, the design doc](plans/2026-11-30-design-doc.md),
   [2026-11-30 Deliverable 3, the simulation model](plans/2026-11-30-simulation-model.md),
   [2026-11-30 Deliverable 4, the corpus generator](plans/2026-11-30-corpus-generator.md),
-  [2026-12-07 Deliverable 5, full scale by proxy](plans/2026-12-07-full-scale-by-proxy.md).
+  [2026-12-07 Deliverable 5, full scale by proxy](plans/2026-12-07-full-scale-by-proxy.md),
+  [2026-12-07 Deliverable 6, the crawl decisions](plans/2026-12-07-crawl-decisions.md).
 - Delivery notes, named `YYYY-MM-DD-<topic>.md` so they sort by time:
   [2026-11-30 Deliverable 1, project setup](notes/2026-11-30-project-setup.md),
   [2026-11-30 Deliverable 2, the design doc](notes/2026-11-30-design-doc.md),
   [2026-11-30 Deliverable 3, the simulation model](notes/2026-11-30-simulation-model.md),
   [2026-11-30 Deliverable 4, the corpus generator](notes/2026-11-30-corpus-generator.md),
-  [2026-12-07 Deliverable 5, full scale by proxy](notes/2026-12-07-full-scale-by-proxy.md).
+  [2026-12-07 Deliverable 5, full scale by proxy](notes/2026-12-07-full-scale-by-proxy.md),
+  [2026-12-07 Deliverable 6, the crawl decisions](notes/2026-12-07-crawl-decisions.md).

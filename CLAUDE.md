@@ -8,8 +8,10 @@ full scale, reached by proxy. The approved plan is
 design is [docs/design.md](docs/design.md), with each decision either open or linked to its ADR. The
 simulation so far is its model (ADR-0002: the event loop, seeded randomness and fleet churn in
 `src/sim/`), its corpus (ADR-0003: website.com as a pure function of seed and id, in
-`src/corpus/`), and how it reaches full scale (ADR-0004: full fidelity when the cost model says it
-fits, otherwise a validated proxy, in `src/proxy/` and `src/analysis/cost.ts`).
+`src/corpus/`), how it reaches full scale (ADR-0004: full fidelity when the cost model says it
+fits, otherwise a validated proxy, in `src/proxy/` and `src/analysis/cost.ts`), and the crawl's
+decisions with their spike (ADR-0005 the frontier, ADR-0006 coordination and the completion
+signal, ADR-0007 the crawler's rules, in `src/crawl/`).
 
 ## Always
 
@@ -76,6 +78,7 @@ The tasks available so far; more arrive with each step of the plan:
 | `deno task measure:churn` | run fleet churn at the target scale with each downtime distribution and print throughput, memory and the offline share (ADR-0002); about 2 seconds |
 | `deno task corpus:stats` | sample 10 million ids and 50,000 pages of the target-scale corpus and check every statistic against its target (ADR-0003); about 3 seconds. `--exact` streams every id, about 3 minutes, only when asked |
 | `deno task measure:proxy` | the ADR-0004 spike: scan 10^9 chunks at three churn snapshots against sampling and exact analysis, then permanent loss by direct simulation and importance sampling; about 75 seconds, under 300 MB |
+| `deno task measure:crawl` | the crawl spike (ADR-0005 to ADR-0007): score the crawler's rules against ground truth, then crawl 10^6 assets to the completion signal in six scenarios, with and without churn, then time the crawl's link work across the machine's cores; about 3 minutes, under 1 GB. It holds `--allow-read=src`, which worker threads need to load their modules. `--assets=10000000` takes an estimated 25 minutes and 6 GB (not yet run), only when asked |
 | `deno task cost` | print the cost model ADR-0004 cites (full-fidelity cost per measurement, what `auto` picks); paste a changed table into the ADR, or the tests fail |
 | `deno task lint` | fmt check, lint, type-check, tests, `lint:docs`, `lint:security`. Run before every commit |
 | `deno task lint:docs` | the mechanical docs rules |
@@ -92,8 +95,10 @@ src/             Deno, grouped by concern; no loose files (test/structure_test.t
   lint/          docs.ts, security.ts
   setup/         doctor.ts
   analysis/      estimates.ts (closed-form estimates for docs/design.md), cost.ts (ADR-0004)
-  sim/           the simulation (ADR-0002): random.ts, event_queue.ts, fleet.ts
+  sim/           the simulation (ADR-0002): random.ts, event_queue.ts, fleet.ts, network.ts
   corpus/        website.com (ADR-0003): hash.ts, layout.ts, assets.ts, links.ts, server.ts, stats.ts
+  crawl/         the crawl (ADR-0005 to ADR-0007): canonical.ts, score.ts, frontier.ts,
+                 coordination.ts, crawl.ts, scenarios.ts, link_work.ts, link_worker.ts, cores.ts
   proxy/         full scale by proxy (ADR-0004): availability.ts, loss.ts, validation.ts
   */types/       each module's types and interfaces, one file per module, named after it
 test/            mirrors src/ (test/lint/docs_test.ts tests src/lint/docs.ts), plus structure_test.ts

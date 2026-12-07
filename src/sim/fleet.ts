@@ -7,10 +7,21 @@ import { EventQueue } from "./event_queue.ts";
 import { createStream, exponential, lognormal } from "./random.ts";
 import type { QueuedEvent } from "./types/event_queue.ts";
 import type { RandomStream } from "./types/random.ts";
-import type { ChurnEvent, ChurnSnapshots, ChurnStats, Fleet, FleetConfig } from "./types/fleet.ts";
+import type {
+  Churn,
+  ChurnCounts,
+  ChurnEvent,
+  ChurnSnapshots,
+  ChurnStats,
+  Fleet,
+  FleetConfig,
+} from "./types/fleet.ts";
+
+/** One second of virtual time, in microseconds. */
+export const SECOND = 1_000_000;
 
 /** One hour of virtual time, in microseconds. */
-export const HOUR = 3_600_000_000;
+export const HOUR = 3_600 * SECOND;
 
 /** One day of virtual time, in microseconds. */
 export const DAY = 24 * HOUR;
@@ -82,11 +93,58 @@ export function residualDowntime(config: FleetConfig, stream: RandomStream): num
 }
 
 /**
- * Run churn from time 0 to `until`: each node starts in its long-run state, offline with
- * probability `offlineFraction` and partway through that period, then alternates online and
- * offline periods; a return comes back empty with probability `returnEmptyShare`. The offline
- * share counts node-time from `warmup` on. `snapshots`, when given, sees the fleet at fixed
- * virtual times, at the cost of one comparison per event.
+ * Start churn on a queue, which other protocols may share: each node starts in its long-run state,
+ * offline with probability `offlineFraction` and partway through that period, with its first
+ * transition queued. `apply` then handles one churn event: the node alternates online and offline
+ * periods, and a return comes back empty with probability `returnEmptyShare`.
+ */
+export function startChurn(fleet: Fleet, config: FleetConfig, queue: EventQueue): Churn {
+  const churn = createStream(config.seed, "churn");
+  const downtime = downtimeSampler(config, churn);
+  const uptimeMean = meanOnline(config);
+  const counts: ChurnCounts = { offline: 0, returns: 0, returnsEmpty: 0 };
+
+  const schedule = (node: number, time: number, code: number): void => {
+    fleet.nextTransition[node] = time;
+    queue.push(time, code, node);
+  };
+
+  // A loop: the start fills arrays node by node from one stream, in order.
+  for (let node = 0; node < config.nodeCount; node++) {
+    if (churn.next() < config.offlineFraction) {
+      fleet.online[node] = 0;
+      counts.offline++;
+      schedule(node, residualDowntime(config, churn), CHURN_CODE.goOnline);
+    } else {
+      schedule(node, exponential(churn, uptimeMean), CHURN_CODE.goOffline);
+    }
+  }
+
+  const apply = (event: QueuedEvent): void => {
+    const node = event.node;
+    if (event.kind === CHURN_CODE.goOffline) {
+      fleet.online[node] = 0;
+      counts.offline++;
+      schedule(node, event.time + downtime(), CHURN_CODE.goOnline);
+    } else {
+      fleet.online[node] = 1;
+      counts.offline--;
+      counts.returns++;
+      if (churn.next() < config.returnEmptyShare) {
+        fleet.generation[node]++;
+        fleet.used[node] = 0;
+        counts.returnsEmpty++;
+      }
+      schedule(node, event.time + exponential(churn, uptimeMean), CHURN_CODE.goOffline);
+    }
+  };
+  return { counts, apply };
+}
+
+/**
+ * Run churn alone from time 0 to `until`. The offline share counts node-time from `warmup` on.
+ * `snapshots`, when given, sees the fleet at fixed virtual times, at the cost of one comparison
+ * per event.
  */
 export function runChurn(
   fleet: Fleet,
@@ -95,70 +153,34 @@ export function runChurn(
   warmup = 0,
   snapshots?: ChurnSnapshots,
 ): ChurnStats {
-  const n = config.nodeCount;
-  const churn = createStream(config.seed, "churn");
-  const downtime = downtimeSampler(config, churn);
-  const uptimeMean = meanOnline(config);
-  const queue = new EventQueue(n);
-
-  const schedule = (node: number, time: number, code: number): void => {
-    fleet.nextTransition[node] = time;
-    queue.push(time, code, node);
-  };
-
-  // The loops below stay loops: the start fills arrays node by node from one stream, in order,
-  // and the event loop is the simulation's hot path, where each step depends on the last.
-  let offlineCount = 0;
-  for (let node = 0; node < n; node++) {
-    if (churn.next() < config.offlineFraction) {
-      fleet.online[node] = 0;
-      offlineCount++;
-      schedule(node, residualDowntime(config, churn), CHURN_CODE.goOnline);
-    } else {
-      schedule(node, exponential(churn, uptimeMean), CHURN_CODE.goOffline);
-    }
-  }
+  const queue = new EventQueue(config.nodeCount);
+  const churn = startChurn(fleet, config, queue);
+  const counts = churn.counts;
 
   const event: QueuedEvent = { time: 0, kind: 0, node: 0 };
   let last = 0;
   let offlineNodeTime = 0;
   let events = 0;
-  let returns = 0;
-  let returnsEmpty = 0;
   const accrue = (to: number): void => {
     const from = Math.max(last, warmup);
-    if (to > from) offlineNodeTime += offlineCount * (to - from);
+    if (to > from) offlineNodeTime += counts.offline * (to - from);
     last = to;
   };
 
   let nextSnapshot = snapshots?.first ?? Infinity;
   const snapshotsBefore = (time: number): void => {
     while (nextSnapshot <= time && nextSnapshot <= until) {
-      snapshots!.take(nextSnapshot, offlineCount);
+      snapshots!.take(nextSnapshot, counts.offline);
       nextSnapshot += snapshots!.every;
     }
   };
 
+  // The simulation's hot path stays a loop: each step depends on the last.
   while (queue.popInto(event) && event.time <= until) {
     if (event.time > nextSnapshot) snapshotsBefore(event.time);
     accrue(event.time);
     events++;
-    const node = event.node;
-    if (event.kind === CHURN_CODE.goOffline) {
-      fleet.online[node] = 0;
-      offlineCount++;
-      schedule(node, event.time + downtime(), CHURN_CODE.goOnline);
-    } else {
-      fleet.online[node] = 1;
-      offlineCount--;
-      returns++;
-      if (churn.next() < config.returnEmptyShare) {
-        fleet.generation[node]++;
-        fleet.used[node] = 0;
-        returnsEmpty++;
-      }
-      schedule(node, event.time + exponential(churn, uptimeMean), CHURN_CODE.goOffline);
-    }
+    churn.apply(event);
   }
   snapshotsBefore(until);
   accrue(until);
@@ -166,9 +188,9 @@ export function runChurn(
   return {
     events,
     virtualTime: until,
-    offlineShare: offlineNodeTime / (n * (until - warmup)),
-    returns,
-    returnsEmpty,
+    offlineShare: offlineNodeTime / (config.nodeCount * (until - warmup)),
+    returns: counts.returns,
+    returnsEmpty: counts.returnsEmpty,
     queueBytes: queue.bytes,
   };
 }

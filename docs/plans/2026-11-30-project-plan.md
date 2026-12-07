@@ -319,6 +319,14 @@ the default:
 | Design | `replicationFactor` (k) | ADR |
 | Design | `chunkSize` | ADR |
 | Design | `smallObjectPackSize` (packing threshold for tiny files) | ADR |
+| Design | `frontierShards` (shards of the frontier and seen-set) | 1,024 (ADR-0005) |
+| Design | `crawlBatchSize` (URLs a shard leases to a worker at once) | 64 (ADR-0005) |
+| Design | `batchLease` (time a worker has to finish a batch) | 60 seconds (ADR-0005) |
+| Design | `shardLease` (time an owner may be offline before its shard moves) | 30 seconds (ADR-0005) |
+| Design | `coordinationGroupSize` (members of the coordination group) | 5 (ADR-0006) |
+| Design | `snapshotInterval` (time between the group's polls for the completion signal) | 10 seconds (ADR-0006) |
+| Design | `crawlDepthLimit` (deepest link depth the crawl follows) | 32 (ADR-0007) |
+| Design | `crawlDisallow` (path prefixes the crawl must not fetch) | `/login`, `/account/`, `/api/` (ADR-0007) |
 | Run | `seed` | 1 |
 | Run | `serveDuration` (virtual time to serve and repair after the crawl) | ADR |
 | Run | `fidelity` (`auto`: full fidelity where the cost model says it fits the budget, a validated proxy elsewhere; `slice`; or `full`) | `auto` (ADR-0004) |

@@ -4,7 +4,6 @@
  * number it prints is an estimate, unvalidated until the build step that runs the measurement
  * records its own cost.
  */
-import { layoutOf } from "../corpus/layout.ts";
 import { DEFAULT_CORPUS } from "../corpus/config.ts";
 import { approximateLossRate } from "../proxy/loss.ts";
 import { MIN_EXPECTED, TARGET_RATES, YEAR } from "../proxy/validation.ts";
@@ -15,12 +14,13 @@ import type { Choice, CostChoice, CostInputs, CostRow, InputNote, Work } from ".
 const CYCLE_DAYS = (meanOnline(DEFAULT_FLEET) + DEFAULT_FLEET.offlineDuration) / DAY;
 
 export const COST_INPUTS: CostInputs = {
-  eventsPerSecond: 4_620_000,
+  eventsPerSecond: 4_530_000,
   chunkChecksPerSecond: 53_500_000,
   episodesPerSecond: 5_420_000,
+  crawlAssetsPerSecond: 39_300,
+  crawlAssetsPerSecondBatched: 46_600,
+  crawlBytesPerAsset: 347,
   assets: DEFAULT_CORPUS.assetCount,
-  pages: layoutOf(DEFAULT_CORPUS).pages,
-  linksPerPage: 44,
   nodes: DEFAULT_FLEET.nodeCount,
   emptyReturnsPerNodeDay: DEFAULT_FLEET.returnEmptyShare / CYCLE_DAYS,
   transitionsPerNodeDay: 2 / CYCLE_DAYS,
@@ -30,11 +30,9 @@ export const COST_INPUTS: CostInputs = {
   snapshotsPerDay: 1,
   sampledChunks: 10_000_000,
   episodes: 10_000_000,
-  eventsPerFetch: 2,
   eventsPerRepair: 2,
   eventsPerRead: 4,
   reads: 10_000_000,
-  crawlBytesPerAsset: 1.125,
   bytesPerRepair: 16,
   budgetSeconds: 600,
   budgetBytes: 16e9,
@@ -57,13 +55,23 @@ export const INPUT_NOTES: Record<keyof CostInputs, InputNote> = {
     source: "measured",
     reference: "`measure:proxy`, lowest of three runs",
   },
-  assets: { description: "Assets in the corpus", source: "configured", reference: "`assetCount`" },
-  pages: { description: "Pages among them", source: "configured", reference: "ADR-0003 id layout" },
-  linksPerPage: {
-    description: "Out-links per page",
+  crawlAssetsPerSecond: {
+    description: "Assets crawled a second, one event per link",
     source: "measured",
-    reference: "ADR-0003, `corpus:stats`",
+    reference: "`measure:crawl`, lowest of the recorded runs without churn",
   },
+  crawlAssetsPerSecondBatched: {
+    description: "Assets crawled a second, batched events",
+    source: "measured",
+    reference: "`measure:crawl`, lowest of the recorded runs without churn",
+  },
+  crawlBytesPerAsset: {
+    description:
+      "Crawl memory per asset, an upper bound: bytes held at a crawl's end over its assets",
+    source: "measured",
+    reference: "`measure:crawl`, highest of the recorded runs",
+  },
+  assets: { description: "Assets in the corpus", source: "configured", reference: "`assetCount`" },
   nodes: { description: "Nodes", source: "configured", reference: "`nodeCount`" },
   emptyReturnsPerNodeDay: {
     description: "Empty returns per node a day",
@@ -97,11 +105,6 @@ export const INPUT_NOTES: Record<keyof CostInputs, InputNote> = {
     source: "assumed",
     reference: "this ADR",
   },
-  eventsPerFetch: {
-    description: "Events per fetch: request and response",
-    source: "assumed",
-    reference: "crawler ADR",
-  },
   eventsPerRepair: {
     description: "Events per repaired copy: read and write",
     source: "assumed",
@@ -113,11 +116,6 @@ export const INPUT_NOTES: Record<keyof CostInputs, InputNote> = {
     reference: "ingress ADR",
   },
   reads: { description: "Client reads a run", source: "assumed", reference: "this ADR" },
-  crawlBytesPerAsset: {
-    description: "Crawl state bytes per asset: a state byte and a seen bit",
-    source: "assumed",
-    reference: "crawler ADR",
-  },
   bytesPerRepair: {
     description: "Bytes per recorded repaired copy",
     source: "assumed",
@@ -143,7 +141,7 @@ export function seconds(work: Work): number {
 /** The task C measurements in their order, each with its full-fidelity work and its proxy. */
 export function costRows(i: CostInputs = COST_INPUTS): CostRow[] {
   const chunks = i.assets * i.chunksPerAsset;
-  const fetches = i.assets * i.eventsPerFetch;
+  const crawlBytes = i.assets * i.crawlBytesPerAsset;
   const repairs = i.nodes * i.emptyReturnsPerNodeDay * i.days * (chunks * i.replicas / i.nodes);
   const lossPerChunkYear = approximateLossRate({
     fleet: { ...DEFAULT_FLEET, returnEmptyShare: TARGET_RATES.returnEmptyShare },
@@ -156,20 +154,20 @@ export function costRows(i: CostInputs = COST_INPUTS): CostRow[] {
     {
       measurement: "Crawl completeness and dedup correctness",
       full: {
-        unit: "events",
-        units: fetches + i.pages * i.linksPerPage,
-        perSecond: i.eventsPerSecond,
-        bytes: i.assets * i.crawlBytesPerAsset,
+        unit: "assets",
+        units: i.assets,
+        perSecond: i.crawlAssetsPerSecond,
+        bytes: crawlBytes,
       },
       proxy: {
-        technique: "batched events: a page's links in one message",
-        unit: "events",
-        units: fetches + i.pages,
-        perSecond: i.eventsPerSecond,
-        bytes: i.assets * i.crawlBytesPerAsset,
+        technique: "batched events: one for a batch's fetches, one for its links",
+        unit: "assets",
+        units: i.assets,
+        perSecond: i.crawlAssetsPerSecondBatched,
+        bytes: crawlBytes,
       },
       validation:
-        "batched against one message per link at 10^7 assets: identical counts (crawler deliverable)",
+        "batched against one event per link at 10^6 assets: identical counts without churn, 0.907% against 0.910% duplicates under harsh churn (passed, ADR-0005)",
     },
     {
       measurement: "Durability (replica counts) and recovery time",
@@ -233,7 +231,8 @@ export function costRows(i: CostInputs = COST_INPUTS): CostRow[] {
 
 /**
  * What `auto` fidelity picks, in task C order: full fidelity when it fits the time and memory left
- * in the budget, otherwise the proxy when that fits, otherwise over budget.
+ * in the budget, otherwise the proxy when the measurement has one. The run does the work either
+ * way, so a measurement that fits neither way puts the run over budget from there on.
  */
 export function chooseFidelity(rows: CostRow[], i: CostInputs = COST_INPUTS): CostChoice[] {
   const fits = (spent: CostChoice | undefined, work: Work): boolean =>
@@ -241,19 +240,17 @@ export function chooseFidelity(rows: CostRow[], i: CostInputs = COST_INPUTS): Co
     (spent?.bytes ?? 0) + work.bytes <= i.budgetBytes;
   return rows.reduce((done: CostChoice[], row): CostChoice[] => {
     const spent = done.at(-1);
-    const choice: Choice = fits(spent, row.full)
+    const choice: Choice = fits(spent, row.full) || row.proxy === undefined
       ? "full fidelity"
-      : row.proxy !== undefined && fits(spent, row.proxy)
-      ? "proxy"
-      : "over budget";
+      : "proxy";
     const work = choice === "proxy" ? row.proxy! : row.full;
-    const time = choice === "over budget" ? 0 : seconds(work);
     return [...done, {
       row,
       choice,
-      seconds: time,
-      bytes: (spent?.bytes ?? 0) + (choice === "over budget" ? 0 : work.bytes),
-      cumulativeSeconds: (spent?.cumulativeSeconds ?? 0) + time,
+      seconds: seconds(work),
+      bytes: (spent?.bytes ?? 0) + work.bytes,
+      cumulativeSeconds: (spent?.cumulativeSeconds ?? 0) + seconds(work),
+      overBudget: !fits(spent, work),
     }];
   }, []);
 }
@@ -292,14 +289,16 @@ export function inputsTable(i: CostInputs = COST_INPUTS): string {
 /** The measurements as a markdown table: full fidelity's cost, `auto`'s choice, its validation. */
 export function costTable(i: CostInputs = COST_INPUTS): string {
   return [
-    "| Measurement | Full fidelity at full scale | Time | Memory | `auto` picks | Its time | Validation |",
-    "| --- | --- | --- | --- | --- | --- | --- |",
+    "| Measurement | Full fidelity at full scale | Time | Memory | `auto` picks | Its time | Run so far | Validation |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ...chooseFidelity(costRows(i), i).map((c) => {
       const picked = c.choice === "proxy" ? c.row.proxy!.technique : c.choice;
       return `| ${c.row.measurement} | ${magnitude(c.row.full.units)} ${c.row.full.unit} | ${
         duration(seconds(c.row.full))
-      } | ${formatValue(c.row.full.bytes, "bytes")} | ${picked} | ${
-        duration(c.seconds)
+      } | ${formatValue(c.row.full.bytes, "bytes")} | ${picked} | ${duration(c.seconds)} | ${
+        duration(c.cumulativeSeconds)
+      }, ${formatValue(c.bytes, "bytes")}${
+        c.overBudget ? ": **over budget**" : ""
       } | ${c.row.validation} |`;
     }),
   ].join("\n");

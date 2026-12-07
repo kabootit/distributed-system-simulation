@@ -134,6 +134,37 @@ ADR-0004, the cost model and the spike that validates it
 - [x] On request: commit on `005-full-scale-by-proxy`, fast-forward `main`, push both.
 - [x] Check by hand after the push: the ADR and the design doc on GitHub.
 
+## Deliverable 6: the crawl decisions
+
+ADR-0005 (frontier and seen-set), ADR-0006 (coordination and the completion signal), ADR-0007 (the
+crawler's rules) and the spike that measures them
+([deliverable plan](docs/plans/2026-12-07-crawl-decisions.md)):
+
+- [x] Branch `006-crawl-decisions` from `main`.
+- [x] Plan in plan mode, approved, saved as `docs/plans/2026-12-07-crawl-decisions.md`.
+- [x] The crawler's rules (canonicalization, scope, limits) and their score against ground truth,
+      with tests.
+- [x] The frontier shards, the modeled coordination group and the crawl loop on the event queue,
+      with tests.
+- [x] `deno task measure:crawl`: the rules' score, the batching validation, the baseline under
+      churn, and the rates the cost model needs; record the results.
+- [x] Cost model inputs measured, `deno task cost` rerun, ADR-0004's tables and batching row
+      updated.
+- [x] Found by the spike and changed: completion by each shard's quiet interval (two idle
+      snapshots of every shard never came under harsh churn); a depth limit of 32 in place of a
+      pattern budget and a hop limit; batched events count a leaving worker's fetches.
+- [x] Added in review: `measure:crawl` times the crawl's link work across the machine's cores, with
+      tests; the task holds `--allow-read=src` for its worker threads.
+- [x] ADR-0005, ADR-0006 and ADR-0007 from the results.
+- [x] Design doc, project plan run variables, docs index, architecture, `CLAUDE.md` and README
+      updated.
+- [x] `docs-review` and `security-audit` skills run, findings fixed.
+- [x] Delivery note ([2026-12-07](docs/notes/2026-12-07-crawl-decisions.md)).
+- [x] Check by hand: each ADR's justification reads as defensible, and the design doc's changes
+      read clearly.
+- [ ] On request: commit on `006-crawl-decisions`, fast-forward `main`, push both.
+- [ ] Check by hand after the push: the ADRs and the design doc on GitHub.
+
 ## Decisions
 
 Each as an ADR, with its own plan in plan mode where the plan says so, and the design doc updated
@@ -147,11 +178,13 @@ with each. Each plan names its deliverable's branch, numbered on from `003`:
       (Deliverable 5, above; [ADR-0004](docs/adr/0004-full-scale-by-proxy.md)). Still owed by later
       deliverables: the batching validation (crawler) and the histogram validation (serve path).
 - [ ] Replication factor k, justified explicitly.
-- [ ] Frontier and seen-set consistency, justified explicitly.
+- [x] Frontier and seen-set consistency, justified explicitly (Deliverable 6, above;
+      [ADR-0005](docs/adr/0005-frontier-and-seen-set.md)).
 - [ ] Store: content-addressed and immutable, or the alternative.
 - [ ] Chunks: fixed-size or content-defined, and the per-file manifest.
 - [ ] Placement: consistent-hash ring, or a placement table or directory.
-- [ ] Coordination: a small Raft group, or none (gossip or DHT).
+- [x] Coordination: a small Raft group, or none (gossip or DHT) (Deliverable 6, above;
+      [ADR-0006](docs/adr/0006-coordination-and-completion.md), with the group as a model).
 - [ ] Durability: k-way replication with a repair loop, or erasure coding.
 - [ ] Ingress: through any online node, or direct to the chunk holders.
 - [ ] Hard problem: files larger than a node (splitting, placement by free space, reassembly and
@@ -161,9 +194,10 @@ with each. Each plan names its deliverable's branch, numbered on from `003`:
 - [ ] Hard problem: small objects at scale (packing, and its effect on dedup and repair).
 - [ ] Hard problem: the manifest as big data (distributed, replicated, repaired).
 - [ ] Hard problem: corrupt or wrong bytes (verify every read, replace a bad copy).
-- [ ] Hard problem: crawl edge cases (canonicalization, many URLs per content, redirect chains,
-      endless generated pages).
-- [ ] Hard problem: knowing when the crawl ends, while workers and frontier owners join and leave.
+- [x] Hard problem: crawl edge cases (canonicalization, many URLs per content, redirect chains,
+      endless generated pages): [ADR-0007](docs/adr/0007-crawler-rules.md).
+- [x] Hard problem: knowing when the crawl ends, while workers and frontier owners join and leave:
+      [ADR-0006](docs/adr/0006-coordination-and-completion.md).
 - [x] Hard problem: simulation limits (100,000 actors and a billion virtual assets in one machine's
       memory and time): [ADR-0002](docs/adr/0002-simulation-model.md),
       [ADR-0003](docs/adr/0003-corpus-generator.md) and
@@ -208,7 +242,11 @@ own `NNN-<slug>` branch:
       `report.md` (configuration differences, task C metrics, pass or fail per goal, technique and
       validation per number, the run's own cost).
 - [ ] `deno task compare <run> <run> ...`, and charts of each metric against a swept variable.
-- [ ] Step 4: the crawl.
+- [ ] Step 4: the crawl. Its decisions and a spike at 10^6 assets exist (Deliverable 6). The build
+      owes, first: a crawl that fits a run's budget at 10^9 assets (the spike's would take about 6
+      hours on one core and far over 16 GB), or a changed budget. Measured so far: the link work
+      runs about 6 times faster on 10 cores. Then: page bytes rendered and parsed; compact keys
+      for the URLs that are not assets; membership change for the coordination group.
 - [ ] Step 4: the chunked store.
 - [ ] Step 4: the serve path.
 - [ ] Step 4: the repair loop.

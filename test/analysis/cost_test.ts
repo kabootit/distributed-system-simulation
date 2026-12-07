@@ -23,11 +23,13 @@ Deno.test("work takes its units over its rate", () => {
   strictEqual(seconds({ unit: "events", units: 600, perSecond: 4, bytes: 0 }), 150);
 });
 
-Deno.test("the crawl sends one message per link at full fidelity and one per page batched", () => {
+Deno.test("the crawl costs its assets at the measured rate, per link or batched", () => {
   const [crawl] = costRows();
   const i = COST_INPUTS;
-  strictEqual(crawl.full.units, i.assets * 2 + i.pages * i.linksPerPage);
-  strictEqual(crawl.proxy!.units, i.assets * 2 + i.pages);
+  strictEqual(seconds(crawl.full), i.assets / i.crawlAssetsPerSecond);
+  strictEqual(seconds(crawl.proxy!), i.assets / i.crawlAssetsPerSecondBatched);
+  strictEqual(crawl.full.bytes, i.assets * i.crawlBytesPerAsset);
+  strictEqual(seconds(crawl.proxy!) < seconds(crawl.full), true);
 });
 
 Deno.test("durability counts churn transitions and two events per repaired copy", () => {
@@ -43,7 +45,7 @@ Deno.test("read availability scans every chunk at each daily snapshot", () => {
   strictEqual(costRows()[3].full.units, 30 * 1e9);
 });
 
-Deno.test("auto picks full fidelity, then a proxy, then over budget, as the budget runs out", () => {
+Deno.test("auto picks full fidelity while it fits, then proxies, and says when the run is over budget", () => {
   const budget: CostInputs = { ...COST_INPUTS, budgetSeconds: 100, budgetBytes: 1_000 };
   const row = (full: Work, proxy?: Work): CostRow => ({
     measurement: "m",
@@ -55,10 +57,23 @@ Deno.test("auto picks full fidelity, then a proxy, then over budget, as the budg
     row(work(60)),
     row(work(60), work(30)),
     row(work(60), work(30)),
-    row(work(5, 2_000)),
+    row(work(5)),
+    row(work(1, 2_000)),
   ], budget);
-  strictEqual(choices.map((c) => c.choice).join(), "full fidelity,proxy,over budget,over budget");
-  strictEqual(choices.at(-1)!.cumulativeSeconds, 90);
+  strictEqual(
+    choices.map((c) => c.choice).join(),
+    "full fidelity,proxy,proxy,full fidelity,full fidelity",
+  );
+  // 60 s, then 90 s with the proxy; the third's proxy takes the run to 120 s, past the 100 s.
+  strictEqual(choices.map((c) => c.overBudget).join(), "false,false,true,true,true");
+  strictEqual(choices.map((c) => c.cumulativeSeconds).join(), "60,90,120,125,126");
+  strictEqual(choices.at(-1)!.bytes, 2_000);
+});
+
+Deno.test("the measured crawl puts a default run over budget from its first measurement", () => {
+  const choices = chooseFidelity(costRows());
+  strictEqual(choices[0].choice, "proxy");
+  strictEqual(choices.every((c) => c.overBudget), true);
 });
 
 Deno.test("numbers and durations print in readable units", () => {

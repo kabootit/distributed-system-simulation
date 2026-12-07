@@ -8,9 +8,10 @@ export interface CostInputs {
   eventsPerSecond: number;
   chunkChecksPerSecond: number;
   episodesPerSecond: number;
+  crawlAssetsPerSecond: number;
+  crawlAssetsPerSecondBatched: number;
+  crawlBytesPerAsset: number;
   assets: number;
-  pages: number;
-  linksPerPage: number;
   nodes: number;
   /** Empty returns per node per day, from `returnEmptyShare` and the churn cycle. */
   emptyReturnsPerNodeDay: number;
@@ -22,11 +23,9 @@ export interface CostInputs {
   snapshotsPerDay: number;
   sampledChunks: number;
   episodes: number;
-  eventsPerFetch: number;
   eventsPerRepair: number;
   eventsPerRead: number;
   reads: number;
-  crawlBytesPerAsset: number;
   bytesPerRepair: number;
   budgetSeconds: number;
   budgetBytes: number;
@@ -66,13 +65,17 @@ export interface CostRow {
 }
 
 /** What `auto` fidelity picks for a measurement. */
-export type Choice = "full fidelity" | "proxy" | "over budget";
+export type Choice = "full fidelity" | "proxy";
 
-/** One measurement's choice, and the time the run has spent once it is done. */
+/** One measurement's choice, and what the run has spent once it is done. */
 export interface CostChoice {
   row: CostRow;
   choice: Choice;
+  /** The chosen technique's time. */
   seconds: number;
+  /** The run's memory with this measurement's state added. */
   bytes: number;
   cumulativeSeconds: number;
+  /** The chosen technique did not fit the time or memory left. */
+  overBudget: boolean;
 }

@@ -60,9 +60,9 @@ consistency of the frontier.
 | Small objects | pack files below a threshold into larger blocks | one stored object per file | less per-object overhead; against finer dedup and repair | ADR (sets `smallObjectPackSize`) |
 | Placement | consistent-hash ring, weighted by free space; a key's holders are its first k successors | a replicated placement table | nothing to store or agree on; against explicit control of where data goes | ADR |
 | Redundancy | k-way replication, kept at k by a repair loop | erasure coding | simple reads and repair; against far less storage per unit of availability ([Estimates](#estimates)) | ADR (sets `replicationFactor`) |
-| Crawl order | breadth-first: each shard hands out its shallowest pending URLs, by link depth from the seed | depth-first, or priority by URL pattern | the whole site's shallow pages early, traps met late and capped by budgets; against finishing one branch before the next | ADR on the crawler |
-| Frontier and seen-set | sharded by hash of the canonical URL, one owner per shard under a fenced lease, duplicates tolerated | a consensus group per shard, exactly-once | cheap coordination; against an occasional duplicate fetch | ADR |
-| Coordination | a small consensus group for leases, fencing tokens, the completion watermark and the root hash | none: gossip or a DHT only | a clean completion signal; against a group that can lose its majority | ADR |
+| Crawl order | **decided:** breadth-first by the depth at which the crawl first found a URL, under rules that judge each link from its text and its response; a depth limit of 32 bounds pages that never end | depth-first, or a budget per URL pattern | the whole site's shallow pages early, traps met late and bounded; against a few hundred trap pages kept | [ADR-0007](adr/0007-crawler-rules.md), active |
+| Frontier and seen-set | **decided:** 1,024 shards by hash of the canonical URL, one owner per shard under a fenced lease, batches leased to workers and issued again on expiry; at-least-once | a consensus group per shard, exactly-once | every asset crawled under any churn measured, and a shard without an owner for seconds, not hours; against duplicate fetches (none at default churn, 0.9 to 1.5% under harsh churn) | [ADR-0005](adr/0005-frontier-and-seen-set.md), active |
+| Coordination | **decided:** one group of 5 for shard leases as fencing tokens, the completion watermark and the root hash; completion when every shard's quiet interval covers one instant | none: gossip or a DHT only | a clean completion signal; against a group that can lose its majority | [ADR-0006](adr/0006-coordination-and-completion.md), active |
 | Ingress | the client asks any online node, which fetches and verifies for it | the client fetches chunks from holders directly | one simple entry point; against an extra hop | ADR |
 | A returning node's data | **decided:** intact, except that a share `returnEmptyShare` (default 0.001) comes back empty | always intact; some never return | real loss to repair, so durability gets tested; against the premise taken literally | [ADR-0002](adr/0002-simulation-model.md), active |
 | Simulation model | **decided:** one deterministic discrete-event loop in virtual microseconds, the fleet in typed arrays, renewal churn with lognormal downtime | real time, scaled | speed and determinism (measured: about 5 million churn events a second); against realism of timing | [ADR-0002](adr/0002-simulation-model.md), active |
@@ -78,10 +78,12 @@ and recovers. Every component runs on fleet nodes; nothing runs anywhere else.
 
 - **Job:** take a batch of URLs from a frontier shard, fetch each one from website.com, classify the
   response, extract and canonicalize every link (`<a href>`, `srcset`, CSS `url()`, `<link>`,
-  `<base>`), store the content as chunks, write the URL's manifest record, and send each in-scope
-  link to the frontier shard that owns it.
+  `<base>`), store the content as chunks, write the URL's manifest record, send each in-scope
+  link to the frontier shard that owns it, and report the batch done once it has an acknowledgment for every
+  link ([ADR-0005](adr/0005-frontier-and-seen-set.md#batches-and-their-leases)). The rules
+  for what to follow are [ADR-0007](adr/0007-crawler-rules.md)'s.
 - **State:** only the batch in hand.
-- **Where:** any online node.
+- **Where:** any online node; each serves one home shard.
 - **Failure and recovery:** a worker that goes offline mid-batch loses nothing durable. Its lease on
   the batch expires, and the shard owner hands the batch out again. Repeating a fetch is harmless:
   the same bytes produce the same chunk keys and the same manifest record.
@@ -92,22 +94,27 @@ and recovers. Every component runs on fleet nodes; nothing runs anywhere else.
   (pending, leased, done, or skipped with its reason), drop duplicates, and hand pending URLs to
   workers in leased batches, shallowest first. Together the shards hold the crawl's recursion as
   data: every pending URL is a call not yet made.
-- **State:** the shard's seen-set and pending queue, and the counters termination detection needs.
+- **State:** the shard's seen-set and pending queue, and two counters for termination detection:
+  links received and URLs finished.
 - **Where:** in memory on the shard's owner, the first online successor of the shard's key on the
   ring, which holds a lease from the coordination group. The owner appends every change to a shard
   log, stored and replicated like any other object, so a new owner can rebuild the shard.
 - **Failure and recovery:** when the owner goes offline, its lease expires and the coordination group
   grants the shard to the next successor with a higher fencing token. The new owner replays the
   shard log; storage holders reject writes carrying the old token. Batches leased but not reported
-  done go out again, so a few URLs get crawled twice, which the design tolerates.
+  done go out again, so a few URLs get crawled twice, which the design tolerates. An owner back
+  within its lease, 30 seconds, carries on
+  ([ADR-0005](adr/0005-frontier-and-seen-set.md#shards-and-owners)).
 
 ### Coordination group
 
 - **Job:** agree on the few values that cannot be eventual: shard leases and their fencing tokens,
   the crawl's completion watermark, and the mirror's root hash.
 - **State:** those values, in a replicated log.
-- **Where:** a handful of nodes running a consensus protocol from an existing library (the
+- **Where:** five nodes running a consensus protocol from an existing library (the
   [toolchain rule](rules/toolchain.md#additional-tech-and-algorithms) forbids a hand-written one).
+  The simulation models the group and runs no protocol
+  ([ADR-0006](adr/0006-coordination-and-completion.md#what-the-simulation-models)).
 - **Failure and recovery:** the group works while a majority of its members is online; at the
   baseline's 10% offline, a 5-member group lacks a majority about 0.9% of the time (unvalidated;
   see [Estimates](#estimates)). Meanwhile no new leases go out, but existing ones keep working and reads
@@ -197,15 +204,19 @@ sequenceDiagram
     W->>W: classify, extract links, canonicalize
     W->>H: put chunks by content hash, k copies
     W->>M: put the URL's manifest record
-    W->>F: batch done, with links for this shard
-    W->>O: links for other shards, each to its owner
-    F->>F: drop links already in the seen-set, queue the rest
-    F->>C: counters: links sent and received, pending, leased
+    W->>O: each followed link, to the owner of its shard
+    O->>O: drop links already in the seen-set, queue the rest
+    O-->>W: acknowledgment
+    W->>F: batch done, once every link is acknowledged
+    C->>F: poll, every 10 seconds
+    F-->>C: pending, leased, links received, URLs finished
   end
-  Note over C,O: done when two snapshots in a row show all shards idle and sent equal to received
+  Note over C,O: done when every shard's quiet interval covers one instant
 ```
 
-Counting sent and received links catches a link still in flight to a shard that looks idle.
+A shard is quiet from one idle report to a later one with the same counters. A worker reports a
+batch done only after an acknowledgment for each of its links, so when every shard is quiet at one instant, no
+link is in flight ([ADR-0006](adr/0006-coordination-and-completion.md#the-completion-signal)).
 
 ### A file becoming chunks on nodes
 
@@ -318,7 +329,7 @@ What each piece of shared state guarantees, and why that is enough for the goals
 | Mirror root hash | written once, through the coordination group | one agreed value commits the whole mirror, and clients check everything against it |
 | Frontier and seen-set | one owner per shard at a time under a fenced lease; at-least-once crawling | completeness needs every URL crawled at least once, and a duplicate costs only a fetch |
 | Leases and fencing tokens | linearizable, in the coordination group; tokens only increase | a stale owner's writes carry an old token and holders reject them |
-| Completion watermark | linearizable; set only after termination detection passes | clients and the redeploy start only on a complete mirror |
+| Completion watermark | linearizable; set once, when every shard's quiet interval covers one instant | clients and the redeploy start only on a complete mirror |
 | Ring membership | eventually consistent, spread by gossip | every node derives placement from its view; a reader whose view lags tries further successors |
 
 ## Failure handling
@@ -338,9 +349,10 @@ How the design handles each kind of failure the plan names:
   entering the queue twice.
 - **Crawler traps:** canonicalization folds case, trailing slashes, tracking and session parameters,
   and protocol-relative links into one URL; scope rules skip other domains and schemes, dynamic
-  endpoints and redirects that leave the domain; a budget per URL pattern stops generated pages that
-  never end. The generator's ground-truth labels measure whether these rules kept, skipped and missed
-  the right URLs.
+  endpoints and redirects that leave the domain; a depth limit bounds generated pages that never
+  end, which answer like real pages, so no rule can skip them. The generator's ground-truth labels
+  measure whether these rules kept, skipped and missed the right URLs: every class passes, and
+  about 700 trap pages stay in ([ADR-0007](adr/0007-crawler-rules.md)).
 
 ## Hard problems
 
@@ -353,8 +365,8 @@ The project plan's hard problems, each with the baseline answer and what decides
 | Small objects at scale | files below `smallObjectPackSize` go into pack blocks, which dedup and repair as whole blocks; the corpus puts 7.0% of files under 1 KB ([ADR-0003](adr/0003-corpus-generator.md#kinds-and-sizes)) | ADR on packing |
 | The manifest as big data | manifest pages are ordinary stored objects, sharded by URL hash, under one Merkle root | ADR on the manifest |
 | Corrupt or wrong bytes | hash on every read and write, scrubbing, replacement from a good copy | ADR on redundancy and repair |
-| Crawl edge cases | canonicalization, scope rules, per-pattern budgets, ground-truth measurement | ADR on the crawler |
-| Knowing when the crawl ends | counted messages, two equal idle snapshots, recorded by the coordination group | ADR on coordination |
+| Crawl edge cases | canonicalization, scope rules, redirects back through the frontier, a depth limit, each scored against ground truth | [ADR-0007](adr/0007-crawler-rules.md) (decided) |
+| Knowing when the crawl ends | each shard reports its counters; complete when every shard's quiet interval covers one instant, recorded by the coordination group; no signal came early in any run, harsh churn included | [ADR-0006](adr/0006-coordination-and-completion.md) (decided) |
 | Simulation limits | full fidelity where a cost model says it fits a 16 GB, 10-minute run, a validated proxy elsewhere ([The simulation](#the-simulation)); the model measured at about 5 million events a second and 50 bytes a node, the corpus at about 5.2 million assets a second with nothing stored, and a scan of every chunk's holders at about 54 million chunks a second | [ADR-0002](adr/0002-simulation-model.md), [ADR-0003](adr/0003-corpus-generator.md) and [ADR-0004](adr/0004-full-scale-by-proxy.md) (decided) |
 
 ## Estimates

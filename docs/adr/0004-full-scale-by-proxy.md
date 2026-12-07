@@ -106,8 +106,8 @@ importance sampling.**
 
 - `fidelity` takes `auto` (the default), `full` or `slice`.
 - `auto` walks the task C measurements in the plan's order. Each takes full fidelity if its cost fits
-  the time and memory the measurements before it left, otherwise its proxy if that fits, otherwise
-  the run reports it over budget.
+  the time and memory the measurements before it left, otherwise its proxy. The run does the work
+  either way, and reports itself over budget from the first measurement that fits neither way.
 - `full` runs everything at full fidelity, opt-in, printing its expected time and memory first.
 - `slice` runs the plan's full-fidelity slices: a share `sliceShare` of nodes and shards message by
   message, always including the busiest, and the rest as aggregate load. Its default, 0.01, gives
@@ -118,16 +118,20 @@ importance sampling.**
 ### The cost model
 
 `deno task cost` prints the model; `test/analysis/cost_test.ts` fails when these tables and the
-task's output differ. Its inputs, each measured, configured or assumed:
+task's output differ. The tables changed on 2026-12-07, when
+[ADR-0005](0005-frontier-and-seen-set.md#context)'s spike measured the crawl: the first version
+assumed two events per fetch and one per link, and put the batched crawl at 8 minutes. Its inputs,
+each measured, configured or assumed:
 
 | Input | Value | Source |
 | --- | --- | --- |
-| Simulation events a second | 4.62 × 10^6 | measured: `measure:churn`, lowest lognormal run of three |
+| Simulation events a second | 4.53 × 10^6 | measured: `measure:churn`, lowest lognormal run of three |
 | Chunks scanned a second | 5.35 × 10^7 | measured: `measure:proxy`, lowest of three runs |
 | Importance-sampled episodes a second | 5.42 × 10^6 | measured: `measure:proxy`, lowest of three runs |
+| Assets crawled a second, one event per link | 39,300 | measured: `measure:crawl`, lowest of the recorded runs without churn |
+| Assets crawled a second, batched events | 46,600 | measured: `measure:crawl`, lowest of the recorded runs without churn |
+| Crawl memory per asset, an upper bound: bytes held at a crawl's end over its assets | 347 | measured: `measure:crawl`, highest of the recorded runs |
 | Assets in the corpus | 1 × 10^9 | configured: `assetCount` |
-| Pages among them | 3.47 × 10^8 | configured: ADR-0003 id layout |
-| Out-links per page | 44 | measured: ADR-0003, `corpus:stats` |
 | Nodes | 100,000 | configured: `nodeCount` |
 | Empty returns per node a day | 0.0006 | configured: ADR-0002 churn |
 | Online and offline transitions per node a day | 1.2 | configured: ADR-0002 churn |
@@ -137,30 +141,42 @@ task's output differ. Its inputs, each measured, configured or assumed:
 | Availability snapshots a day | 1 | assumed: this ADR |
 | Chunks per sampled snapshot | 1 × 10^7 | assumed: this ADR |
 | Importance-sampled episodes | 1 × 10^7 | assumed: this ADR |
-| Events per fetch: request and response | 2 | assumed: crawler ADR |
 | Events per repaired copy: read and write | 2 | assumed: repair ADR |
 | Events per client read | 4 | assumed: ingress ADR |
 | Client reads a run | 1 × 10^7 | assumed: this ADR |
-| Crawl state bytes per asset: a state byte and a seen bit | 1.13 | assumed: crawler ADR |
 | Bytes per recorded repaired copy | 16 | assumed: repair ADR |
 | Time budget of a default run, in seconds | 600 | assumed: this ADR |
 | Memory budget of a default run, in bytes | 1.6 × 10^10 | assumed: this ADR |
 
 Each measurement's full-fidelity cost at full scale, and what `auto` picks:
 
-| Measurement | Full fidelity at full scale | Time | Memory | `auto` picks | Its time | Validation |
-| --- | --- | --- | --- | --- | --- | --- |
-| Crawl completeness and dedup correctness | 1.72 × 10^10 events | 62.2 min | 1.13 GB | batched events: a page's links in one message | 8.47 min | batched against one message per link at 10^7 assets: identical counts (crawler deliverable) |
-| Durability (replica counts) and recovery time | 1.12 × 10^8 events | 24.2 s | 864 MB | full fidelity | 24.2 s | none needed: full fidelity, closed form beside |
-| Permanent loss (10 observed) | 3.2 × 10^13 events | 80.2 days | 0 B | exact analysis plus importance sampling | 1.85 s | against direct simulation at raised rates, within 5 SE (passed, this ADR) |
-| Read availability | 3 × 10^10 chunk checks | 9.35 min | 100 KB | sampled chunks at each snapshot | 5.61 s | scan, sample and exact analysis at 10^9 chunks, within 5 SE (passed, this ADR) |
-| Read tail latency | 4 × 10^7 events | 8.66 s | 0 B | full fidelity | 8.66 s | histogram quantiles against sorted latencies, within one bucket (serve path deliverable) |
+| Measurement | Full fidelity at full scale | Time | Memory | `auto` picks | Its time | Run so far | Validation |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Crawl completeness and dedup correctness | 1 × 10^9 assets | 7.07 h | 347 GB | batched events: one for a batch's fetches, one for its links | 5.96 h | 5.96 h, 347 GB: **over budget** | batched against one event per link at 10^6 assets: identical counts without churn, 0.907% against 0.910% duplicates under harsh churn (passed, ADR-0005) |
+| Durability (replica counts) and recovery time | 1.12 × 10^8 events | 24.6 s | 864 MB | full fidelity | 24.6 s | 5.97 h, 348 GB: **over budget** | none needed: full fidelity, closed form beside |
+| Permanent loss (10 observed) | 3.2 × 10^13 events | 81.8 days | 0 B | exact analysis plus importance sampling | 1.85 s | 5.97 h, 348 GB: **over budget** | against direct simulation at raised rates, within 5 SE (passed, this ADR) |
+| Read availability | 3 × 10^10 chunk checks | 9.35 min | 100 KB | sampled chunks at each snapshot | 5.61 s | 5.97 h, 348 GB: **over budget** | scan, sample and exact analysis at 10^9 chunks, within 5 SE (passed, this ADR) |
+| Read tail latency | 4 × 10^7 events | 8.83 s | 0 B | full fidelity | 8.83 s | 5.97 h, 348 GB: **over budget** | histogram quantiles against sorted latencies, within one bucket (serve path deliverable) |
+
+The crawl's memory is an upper bound: what the spike's process held at a crawl's end, uncollected
+memory included, scaled from 10^6 assets. It includes the URLs that are not assets, which the
+spike holds as strings ([ADR-0005](0005-frontier-and-seen-set.md#consequences)).
 
 What the model says:
 
-- **The crawl does not fit message by message.** One message per link costs an hour; one message
-  per page, carrying all its links, costs about 8 minutes and changes no count. The crawler's
-  deliverable validates batching against one message per link at 10^7 assets.
+- **The crawl does not fit, with or without batching.** The spike's crawl takes about 7 hours on one
+  core with one event per link and about 6 with batched events, which change no count
+  ([ADR-0005](0005-frontier-and-seen-set.md#options-considered)). Events are not what costs:
+  the time goes to generating each page's 44 links as text and judging each one, 20 to 25
+  microseconds an asset. So a default run is over budget from its first measurement, in time and
+  in memory, until the crawl build cuts both.
+- **More cores help, and are not enough.** That link work depends only on the page, so it can run
+  on every core while one loop keeps the state and the order of events. `measure:crawl` timed it
+  5.9 to 6.1 times faster on this machine's 10 cores than on one, with identical counts
+  ([ADR-0005](0005-frontier-and-seen-set.md#context)). At that rate the link work of 10^9 assets
+  takes about 53 minutes, against 5.4 hours on one core: still five times the budget. The other
+  candidates are links carried as ids for most pages, with the text path on a validated sample,
+  and compact keys for the URLs that are not assets; the alternative is a longer budget.
 - **Durability and recovery fit whole:** about 60 empty returns a day, each with tens of thousands
   of copies to repair, take seconds.
 - **Permanent loss never fits:** observing 10 losses at k = 3 would take months of simulation, so it
@@ -169,9 +185,10 @@ What the model says:
   snapshots takes about 9 minutes, so `auto` samples, a proxy validated here; `fidelity` `full`
   scans. Holder lists computed from the placement, rather than stored, keep it at 100 KB: stored,
   10^9 chunks × 3 holders × 4 bytes would take 12 GB.
-- **Assumptions dominate.** The events per fetch, read and repair, the chunks per asset and k are
-  guesses until the crawler, the store and the repair loop measure them; each build step replaces
-  its assumptions with measurements and reruns `auto`.
+- **Assumptions still carry the rest.** The events per read and repair, the chunks per asset and k
+  are guesses until the store, the serve path and the repair loop measure them; each build step
+  replaces its assumptions with measurements and reruns `auto`. The crawl's own assumption was off
+  by a factor of 40.
 
 ### Techniques per measurement
 
@@ -181,7 +198,7 @@ that builds the measurement, and stay "unvalidated at full scale" until then:
 
 | Measurement | Techniques | Validation | Tolerance |
 | --- | --- | --- | --- |
-| Crawl completeness, dedup correctness | virtual bytes; implicit state (the corpus, ADR-0003); compact state (crawl state in typed arrays); discrete-event time with batched link messages | batched against one message per link at 10^7 assets; ground truth from the corpus | identical counts |
+| Crawl completeness, dedup correctness | virtual bytes; implicit state (the corpus, ADR-0003); compact state (crawl state in typed arrays); discrete-event time with batched events | batched against one event per link at 10^6 assets (passed, [ADR-0005](0005-frontier-and-seen-set.md#options-considered)); ground truth from the corpus | identical counts without churn |
 | Durability, recovery time | virtual bytes; implicit placement plus sparse records of moved and lost copies; compact state; discrete-event time | full fidelity is the reference; closed-form estimates beside | none needed |
 | Permanent loss | rare-event estimation: importance sampling of episodes, exact analysis beside | importance sampling against direct simulation at raised rates (here) | 5 combined standard errors |
 | Read availability | implicit placement; exact analysis from the fleet's state; sampled chunks under `auto` | scan of every chunk, sample and exact analysis at 10^9 chunks (here) | 5 standard errors |
@@ -264,8 +281,9 @@ that builds the measurement, and stay "unvalidated at full scale" until then:
   shows why.
 - A build step that measures its own cost reruns the model; a measurement may move between full
   fidelity and its proxy as the assumptions give way to measurements.
-- The crawler's deliverable owes the batching validation, and the serve path's the histogram's;
-  their numbers stay "unvalidated at full scale" until those pass.
+- The batching validation passed in ADR-0005's spike. The serve path's deliverable owes the
+  histogram's, and its numbers stay "unvalidated at full scale" until that passes.
+- The crawl build owes a crawl that fits a run's budget, or a budget that fits the crawl.
 - The placement and repair placeholders in `src/proxy/` give way to the placement and redundancy
   ADRs; the techniques stay, and the spike reruns with the real models.
 - Re-evaluate if a measurement's cost model and its measured cost differ by more than a factor of

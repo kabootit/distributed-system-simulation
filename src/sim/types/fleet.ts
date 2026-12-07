@@ -1,4 +1,5 @@
 /** Types for src/sim/fleet.ts. */
+import type { QueuedEvent } from "./event_queue.ts";
 
 /** How long a node stays offline: heavy-tailed by default, exponential to match closed form. */
 export type DowntimeDistribution = "lognormal" | "exponential";
@@ -49,6 +50,20 @@ export interface ChurnSnapshots {
   every: number;
   /** Receives the snapshot's time and how many nodes are offline then; reads `fleet.online`. */
   take: (time: number, offlineCount: number) => void;
+}
+
+/** Churn's running counts, updated in place as events apply. */
+export interface ChurnCounts {
+  /** Nodes offline now. */
+  offline: number;
+  returns: number;
+  returnsEmpty: number;
+}
+
+/** Churn started on a queue: its counts, and the handler for each of its events. */
+export interface Churn {
+  counts: ChurnCounts;
+  apply: (event: QueuedEvent) => void;
 }
 
 /** What a churn run observed. */

@@ -15,7 +15,7 @@ technique behind it and the check that validates it. The website itself, website
 a seeded generator produces it, mess included (external links, broken responses, noisy URLs, pages
 that never end), and the simulation never touches the network.
 
-**Status: project setup, system design, the simulation model, the corpus and the scale rule.** The conventions,
+**Status: project setup, system design, the simulation model, the corpus, the scale rule and the crawl's decisions.** The conventions,
 tooling and [system design](docs/design.md) exist.
 [ADR-0002](docs/adr/0002-simulation-model.md) decides and measures the simulation's model: a
 deterministic discrete-event loop that churns 100,000 nodes at about 5 million events a second.
@@ -24,6 +24,11 @@ about 86 TB of pages, images, documents, audio and video, generated on demand wi
 [ADR-0004](docs/adr/0004-full-scale-by-proxy.md) decides how results reach full scale: a
 measurement runs whole when a cost model says it fits a 16 GB, 10-minute run, and otherwise uses a
 proxy checked against the whole thing, as a scan of a billion chunks checks sampling.
+ADR-0005 to ADR-0007 decide the crawl
+([frontier](docs/adr/0005-frontier-and-seen-set.md),
+[coordination](docs/adr/0006-coordination-and-completion.md),
+[crawler rules](docs/adr/0007-crawler-rules.md)): a spike crawls a million-asset site to a
+completion signal and reaches every asset, even when each node drops out about every ten minutes.
 The other design decisions and the rest of the simulation come next, in the order the
 [project plan](docs/plans/2026-11-30-project-plan.md) sets out.
 
