@@ -131,8 +131,8 @@ ADR-0004, the cost model and the spike that validates it
 - [x] Delivery note ([2026-12-07](docs/notes/2026-12-07-full-scale-by-proxy.md)).
 - [x] Check by hand: the ADR's table reads as a defensible answer for each measurement, and the
       design doc's changes read clearly.
-- [ ] On request: commit on `005-full-scale-by-proxy`, fast-forward `main`, push both.
-- [ ] Check by hand after the push: the ADR and the design doc on GitHub.
+- [x] On request: commit on `005-full-scale-by-proxy`, fast-forward `main`, push both.
+- [x] Check by hand after the push: the ADR and the design doc on GitHub.
 
 ## Decisions
 

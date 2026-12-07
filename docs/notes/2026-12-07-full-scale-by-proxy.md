@@ -12,8 +12,9 @@ description: "ADR-0004 decides task D: each measurement runs at full fidelity wh
 
 ## Status
 
-**Built, lint passing, checked by hand; not yet committed,** on the branch
-`005-full-scale-by-proxy` (from `main` at `35b0d98`).
+**Built, lint passing, checked by hand, committed and pushed** to the public GitHub repo, on the
+branch `005-full-scale-by-proxy` (from `main` at `35b0d98`) and on `main`, which fast-forwards to
+it.
 
 | Piece | State |
 | --- | --- |
@@ -117,13 +118,14 @@ Commands run on 2026-12-07, Deno 2.9.8 on an M1 Max:
   network, writes files, runs a process, reads the environment or adds an import;
   `measure:proxy` refuses options that are not positive whole numbers before any work.
 
-Checked by hand (2026-12-07), all three passed:
+Checked by hand (2026-12-07), all four passed:
 
 1. ADR-0004's tables read as a defensible answer for each measurement.
 2. The design doc's changed rows and bullet read clearly.
 3. ADR-0002's note on the churn start reads correctly.
+4. After the push, the ADR and the design doc read well on GitHub.
 
-Still to check by hand, after the push: the ADR and the design doc on GitHub.
+Still to check by hand: nothing for this deliverable.
 
 ## Follow-ups
 
