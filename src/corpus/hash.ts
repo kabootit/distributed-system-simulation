@@ -38,10 +38,22 @@ export function mix32(x: number): number {
  * such as a page's tenth cross-link. `id` and `slot` must stay below 2^32.
  */
 export function hash32(seed: number, id: number, salt: number, slot = 0): number {
+  return hashSlot(hashPrefix(seed, id, salt), slot);
+}
+
+/**
+ * The part of `hash32` that does not depend on the slot, so a caller drawing many slots for one id
+ * (a chunk's holders) mixes it once.
+ */
+export function hashPrefix(seed: number, id: number, salt: number): number {
   const h1 = mix32(seed ^ 0x9e3779b9);
   const h2 = mix32(h1 ^ id);
-  const h3 = mix32(h2 ^ Math.imul(salt, 0x85ebca6b));
-  return mix32(h3 ^ Math.imul(slot + 1, 0xc2b2ae35));
+  return mix32(h2 ^ Math.imul(salt, 0x85ebca6b));
+}
+
+/** The last step of `hash32`: one slot's hash from the prefix. */
+export function hashSlot(prefix: number, slot: number): number {
+  return mix32(prefix ^ Math.imul(slot + 1, 0xc2b2ae35));
 }
 
 /** A uniform number in [0, 1) from the hash. */

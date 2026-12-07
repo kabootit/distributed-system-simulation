@@ -321,8 +321,8 @@ the default:
 | Design | `smallObjectPackSize` (packing threshold for tiny files) | ADR |
 | Run | `seed` | 1 |
 | Run | `serveDuration` (virtual time to serve and repair after the crawl) | ADR |
-| Run | `fidelity` (`slice` or `full`) | `slice` |
-| Run | `sliceShare` (share of nodes and shards run message by message) | ADR |
+| Run | `fidelity` (`auto`: full fidelity where the cost model says it fits the budget, a validated proxy elsewhere; `slice`; or `full`) | `auto` (ADR-0004) |
+| Run | `sliceShare` (share of nodes and shards run message by message) | 0.01 (ADR-0004) |
 
 - One Zod schema defines the run configuration: names, units, defaults, and allowed ranges. A value
   out of range fails before the run starts, with the variable named.

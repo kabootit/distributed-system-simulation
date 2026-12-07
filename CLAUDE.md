@@ -7,8 +7,9 @@ full scale, reached by proxy. The approved plan is
 [docs/plans/2026-11-30-project-plan.md](docs/plans/2026-11-30-project-plan.md), and the system
 design is [docs/design.md](docs/design.md), with each decision either open or linked to its ADR. The
 simulation so far is its model (ADR-0002: the event loop, seeded randomness and fleet churn in
-`src/sim/`) and its corpus (ADR-0003: website.com as a pure function of seed and id, in
-`src/corpus/`).
+`src/sim/`), its corpus (ADR-0003: website.com as a pure function of seed and id, in
+`src/corpus/`), and how it reaches full scale (ADR-0004: full fidelity when the cost model says it
+fits, otherwise a validated proxy, in `src/proxy/` and `src/analysis/cost.ts`).
 
 ## Always
 
@@ -74,6 +75,8 @@ The tasks available so far; more arrive with each step of the plan:
 | `deno task estimates` | print the closed-form estimates docs/design.md cites; paste a changed table into the doc, or the tests fail |
 | `deno task measure:churn` | run fleet churn at the target scale with each downtime distribution and print throughput, memory and the offline share (ADR-0002); about 2 seconds |
 | `deno task corpus:stats` | sample 10 million ids and 50,000 pages of the target-scale corpus and check every statistic against its target (ADR-0003); about 3 seconds. `--exact` streams every id, about 3 minutes, only when asked |
+| `deno task measure:proxy` | the ADR-0004 spike: scan 10^9 chunks at three churn snapshots against sampling and exact analysis, then permanent loss by direct simulation and importance sampling; about 75 seconds, under 300 MB |
+| `deno task cost` | print the cost model ADR-0004 cites (full-fidelity cost per measurement, what `auto` picks); paste a changed table into the ADR, or the tests fail |
 | `deno task lint` | fmt check, lint, type-check, tests, `lint:docs`, `lint:security`. Run before every commit |
 | `deno task lint:docs` | the mechanical docs rules |
 | `deno task lint:security` | the mechanical security invariants |
@@ -88,9 +91,10 @@ src/             Deno, grouped by concern; no loose files (test/structure_test.t
   shared/        task.ts (the runner), deno_version.ts, repo_files.ts
   lint/          docs.ts, security.ts
   setup/         doctor.ts
-  analysis/      estimates.ts (closed-form estimates for docs/design.md)
+  analysis/      estimates.ts (closed-form estimates for docs/design.md), cost.ts (ADR-0004)
   sim/           the simulation (ADR-0002): random.ts, event_queue.ts, fleet.ts
   corpus/        website.com (ADR-0003): hash.ts, layout.ts, assets.ts, links.ts, server.ts, stats.ts
+  proxy/         full scale by proxy (ADR-0004): availability.ts, loss.ts, validation.ts
   */types/       each module's types and interfaces, one file per module, named after it
 test/            mirrors src/ (test/lint/docs_test.ts tests src/lint/docs.ts), plus structure_test.ts
 docs/            rules, ADRs, plans, delivery notes, manual tests; start at docs/README.md

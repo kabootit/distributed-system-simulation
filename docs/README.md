@@ -26,14 +26,18 @@ time; this table explains them. Terms join the table as the design introduces th
 | content id | The integer that names an asset's bytes: its own id, or a shared id that duplicates of the same kind have in common; it stands for the SHA-256 of virtual bytes ([ADR-0003](adr/0003-corpus-generator.md#duplicate-content)) |
 | coordination group | The few nodes that run a consensus protocol for the values that need agreement: leases, fencing tokens, the completion watermark and the mirror's root hash |
 | corpus | The synthetic website.com: every asset, link and URL a seeded generator defines, with each URL's ground-truth class |
+| cost model | Each measurement's full-fidelity work at full scale, in time and memory at rates measured on this machine, from which `auto` fidelity chooses ([ADR-0004](adr/0004-full-scale-by-proxy.md#the-cost-model)) |
 | cross-link | A page's link to a target drawn log-uniformly over the whole site, so low ids (the home page, shared navigation) draw most inbound links |
+| episode | A chunk's degraded spell: from the moment it loses one copy until every copy is back, or all are gone; the unit of importance sampling for permanent loss ([ADR-0004](adr/0004-full-scale-by-proxy.md#permanent-loss)) |
 | fencing token | A number that increases with every lease the coordination group grants; a holder rejects a write that carries an older one, so a stale owner cannot act |
+| fidelity | How a run produces a measurement: `full`, every event of the system at full scale; `slice`, full-fidelity slices; or `auto`, full fidelity where it fits the budget and a validated proxy elsewhere (`fidelity`, [ADR-0004](adr/0004-full-scale-by-proxy.md#the-rule)) |
 | fleet | The roughly 100,000 simulated nodes, together the only storage and compute in the system |
 | frontier | The URLs found but not yet crawled, sharded by the hash of the canonical URL |
 | full-fidelity slice | A random set of nodes or shards, always including the busiest, that a run simulates message by message under its true full-scale load, while the rest runs as aggregate load |
 | generation | A per-node counter that increments when the node returns empty, so a record of what the node held, made before the wipe, no longer matches it ([ADR-0002](adr/0002-simulation-model.md#node-state)) |
 | grace period | How long the repair loop waits after a node goes offline before copying its objects elsewhere |
 | holder | A node that stores a copy of an object; in the baseline, one of the first k successors of the object's key on the ring |
+| importance sampling | Estimating a rare event's probability by making it likely on purpose and weighting each trial down by the factor that made it likelier, so the weighted mean stays unbiased ([ADR-0004](adr/0004-full-scale-by-proxy.md#permanent-loss)) |
 | manifest | The map from every canonical URL to what the original site answered for it: status, headers, and the content's keys |
 | Merkle root | One hash that commits a whole tree of hashes: a file's chunks, or the whole mirror's manifest pages |
 | node | One simulated consumer device in the fleet: its free storage, whether it is online, and what it holds |
@@ -46,6 +50,7 @@ time; this table explains them. Terms join the table as the design introduces th
 | scale proxy | A technique that produces a number valid at full scale without paying full-scale cost, such as virtual bytes or implicit state; each one needs a validation against full fidelity |
 | seen-set | Every canonical URL a frontier shard has ever received, so it queues each one once |
 | shard | One part of a key space (URLs or content hashes) that a single owner serves at a time |
+| snapshot | The fleet's state at one virtual instant during churn, which availability counts read ([ADR-0004](adr/0004-full-scale-by-proxy.md#read-availability)) |
 | stream | A seeded sequence of random numbers for one purpose (churn, storage, network, corruption), so draws for one purpose never shift another's ([ADR-0002](adr/0002-simulation-model.md#determinism)) |
 | trap | A URL out of scope that a crawl must not follow forever: each trap page links to more trap pages without end, such as an endless calendar |
 | unvalidated | Said of a number no check has confirmed yet; reports and notes carry the word until a validation passes ([rule](rules/verify-derived-values.md)) |
@@ -87,9 +92,11 @@ Manual tests run by hand, step by step, each with its record of runs:
   [2026-11-30 the project plan](plans/2026-11-30-project-plan.md),
   [2026-11-30 Deliverable 2, the design doc](plans/2026-11-30-design-doc.md),
   [2026-11-30 Deliverable 3, the simulation model](plans/2026-11-30-simulation-model.md),
-  [2026-11-30 Deliverable 4, the corpus generator](plans/2026-11-30-corpus-generator.md).
+  [2026-11-30 Deliverable 4, the corpus generator](plans/2026-11-30-corpus-generator.md),
+  [2026-12-07 Deliverable 5, full scale by proxy](plans/2026-12-07-full-scale-by-proxy.md).
 - Delivery notes, named `YYYY-MM-DD-<topic>.md` so they sort by time:
   [2026-11-30 Deliverable 1, project setup](notes/2026-11-30-project-setup.md),
   [2026-11-30 Deliverable 2, the design doc](notes/2026-11-30-design-doc.md),
   [2026-11-30 Deliverable 3, the simulation model](notes/2026-11-30-simulation-model.md),
-  [2026-11-30 Deliverable 4, the corpus generator](notes/2026-11-30-corpus-generator.md).
+  [2026-11-30 Deliverable 4, the corpus generator](notes/2026-11-30-corpus-generator.md),
+  [2026-12-07 Deliverable 5, full scale by proxy](notes/2026-12-07-full-scale-by-proxy.md).

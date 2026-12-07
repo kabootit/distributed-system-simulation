@@ -10,10 +10,11 @@ folders so far:
 
 | folder | holds |
 | --- | --- |
-| `src/tasks/` | one thin entry point per `deno task`, each `await runTask(main)`: `doctor.ts`, `estimates.ts`, `lint_docs.ts`, `lint_security.ts`, `measure_churn.ts`, `corpus_stats.ts` |
-| `src/analysis/` | `estimates.ts`, the closed-form estimates the design doc cites, behind `deno task estimates` |
+| `src/tasks/` | one thin entry point per `deno task`, each `await runTask(main)`: `doctor.ts`, `estimates.ts`, `lint_docs.ts`, `lint_security.ts`, `measure_churn.ts`, `corpus_stats.ts`, `measure_proxy.ts`, `cost.ts` |
+| `src/analysis/` | `estimates.ts`, the closed-form estimates the design doc cites, behind `deno task estimates`; `cost.ts`, the cost model [ADR-0004](adr/0004-full-scale-by-proxy.md) cites, behind `deno task cost` |
 | `src/sim/` | the simulation ([ADR-0002](adr/0002-simulation-model.md)): `random.ts` (seeded streams and samplers), `event_queue.ts` (the discrete-event heap), `fleet.ts` (node state and churn) |
 | `src/corpus/` | website.com ([ADR-0003](adr/0003-corpus-generator.md)): `hash.ts` (the counter-based hash), `layout.ts` (the id layout), `config.ts` (defaults), `assets.ts`, `links.ts`, `server.ts` (`respond`), `stats.ts` |
+| `src/proxy/` | full scale by proxy ([ADR-0004](adr/0004-full-scale-by-proxy.md)): `availability.ts` (unreadable chunks by scan, sample and exact analysis), `loss.ts` (permanent loss by direct simulation, importance sampling and closed form), `validation.ts` (the agreement checks and their tables) |
 | `src/shared/` | `task.ts` (the runner), `deno_version.ts` (`MIN_DENO`), `repo_files.ts` (the repo walker) |
 | `src/lint/` | `docs.ts` and `security.ts`, the mechanical checks behind `lint:docs` and `lint:security` |
 | `src/setup/` | `doctor.ts`, the checks behind `deno task doctor` |

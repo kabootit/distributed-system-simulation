@@ -40,6 +40,17 @@ export interface Fleet {
   generation: Uint32Array;
 }
 
+/**
+ * Looks at the fleet at fixed virtual times during a churn run: at `first`, then every `every`,
+ * up to the run's end. `take` sees the state after every event at or before that time.
+ */
+export interface ChurnSnapshots {
+  first: number;
+  every: number;
+  /** Receives the snapshot's time and how many nodes are offline then; reads `fleet.online`. */
+  take: (time: number, offlineCount: number) => void;
+}
+
 /** What a churn run observed. */
 export interface ChurnStats {
   events: number;

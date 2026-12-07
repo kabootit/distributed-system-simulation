@@ -7,7 +7,7 @@ import { EventQueue } from "./event_queue.ts";
 import { createStream, exponential, lognormal } from "./random.ts";
 import type { QueuedEvent } from "./types/event_queue.ts";
 import type { RandomStream } from "./types/random.ts";
-import type { ChurnEvent, ChurnStats, Fleet, FleetConfig } from "./types/fleet.ts";
+import type { ChurnEvent, ChurnSnapshots, ChurnStats, Fleet, FleetConfig } from "./types/fleet.ts";
 
 /** One hour of virtual time, in microseconds. */
 export const HOUR = 3_600_000_000;
@@ -61,23 +61,39 @@ export function meanOnline(config: FleetConfig): number {
 }
 
 /** A sampler for one offline period, by the configured distribution. */
-function downtimeSampler(config: FleetConfig, stream: RandomStream): () => number {
+export function downtimeSampler(config: FleetConfig, stream: RandomStream): () => number {
   return config.offlineDistribution === "lognormal"
     ? (): number => lognormal(stream, config.offlineDuration, config.offlineSpread)
     : (): number => exponential(stream, config.offlineDuration);
 }
 
 /**
- * Run churn from time 0 to `until`: each node starts offline with probability `offlineFraction`,
- * then alternates online and offline periods; a return comes back empty with probability
- * `returnEmptyShare`. The offline share counts node-time from `warmup` on, so the start, where
- * every node begins a fresh period, does not bias it.
+ * What is left of the offline period a node is in at a random instant. A random instant falls in
+ * long periods more often, so the period is drawn length-biased (a lognormal with the same spread
+ * and its mean scaled by exp(sigma²)), and the instant falls uniformly within it. The remainder of
+ * an exponential period is exponential again. Starting offline nodes here puts the fleet in its
+ * long-run state from time 0 (ADR-0004 found the fresh-period start took days to settle).
+ */
+export function residualDowntime(config: FleetConfig, stream: RandomStream): number {
+  const sigma = config.offlineSpread;
+  return config.offlineDistribution === "lognormal"
+    ? stream.next() * lognormal(stream, config.offlineDuration * Math.exp(sigma * sigma), sigma)
+    : exponential(stream, config.offlineDuration);
+}
+
+/**
+ * Run churn from time 0 to `until`: each node starts in its long-run state, offline with
+ * probability `offlineFraction` and partway through that period, then alternates online and
+ * offline periods; a return comes back empty with probability `returnEmptyShare`. The offline
+ * share counts node-time from `warmup` on. `snapshots`, when given, sees the fleet at fixed
+ * virtual times, at the cost of one comparison per event.
  */
 export function runChurn(
   fleet: Fleet,
   config: FleetConfig,
   until: number,
   warmup = 0,
+  snapshots?: ChurnSnapshots,
 ): ChurnStats {
   const n = config.nodeCount;
   const churn = createStream(config.seed, "churn");
@@ -97,7 +113,7 @@ export function runChurn(
     if (churn.next() < config.offlineFraction) {
       fleet.online[node] = 0;
       offlineCount++;
-      schedule(node, downtime(), CHURN_CODE.goOnline);
+      schedule(node, residualDowntime(config, churn), CHURN_CODE.goOnline);
     } else {
       schedule(node, exponential(churn, uptimeMean), CHURN_CODE.goOffline);
     }
@@ -115,7 +131,16 @@ export function runChurn(
     last = to;
   };
 
+  let nextSnapshot = snapshots?.first ?? Infinity;
+  const snapshotsBefore = (time: number): void => {
+    while (nextSnapshot <= time && nextSnapshot <= until) {
+      snapshots!.take(nextSnapshot, offlineCount);
+      nextSnapshot += snapshots!.every;
+    }
+  };
+
   while (queue.popInto(event) && event.time <= until) {
+    if (event.time > nextSnapshot) snapshotsBefore(event.time);
     accrue(event.time);
     events++;
     const node = event.node;
@@ -135,6 +160,7 @@ export function runChurn(
       schedule(node, event.time + exponential(churn, uptimeMean), CHURN_CODE.goOffline);
     }
   }
+  snapshotsBefore(until);
   accrue(until);
 
   return {

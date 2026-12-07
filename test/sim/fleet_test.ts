@@ -64,3 +64,41 @@ Deno.test("every node's next transition lies after the run's end", () => {
   runChurn(fleet, SMALL, 10 * DAY);
   strictEqual(fleet.nextTransition.every((t) => t > 10 * DAY), true);
 });
+
+Deno.test("snapshots see the fleet as it stands at their times, and leave the run unchanged", () => {
+  const times: number[] = [];
+  const states: Uint8Array[] = [];
+  const fleet = createFleet(SMALL);
+  const seen = runChurn(fleet, SMALL, 10 * DAY, 0, {
+    first: 2 * DAY,
+    every: 3 * DAY,
+    take: (time, offline) => {
+      times.push(time);
+      states.push(fleet.online.slice());
+      strictEqual(fleet.online.filter((o) => o === 0).length, offline);
+    },
+  });
+  deepStrictEqual(times, [2 * DAY, 5 * DAY, 8 * DAY]);
+  // The fleet at a snapshot equals the fleet of a run that ends at that time.
+  times.forEach((time, i) => {
+    const stopped = createFleet(SMALL);
+    runChurn(stopped, SMALL, time);
+    deepStrictEqual(states[i], stopped.online, `snapshot at day ${time / DAY}`);
+  });
+  deepStrictEqual(seen, runChurn(createFleet(SMALL), SMALL, 10 * DAY));
+});
+
+Deno.test("the fleet starts in its long-run state: day one's offline share is on target (seed 1, 20,000 nodes, ±0.005)", () => {
+  // A start with fresh offline periods sat near 0.085 over day one with lognormal downtime.
+  for (const offlineDistribution of ["lognormal", "exponential"] as const) {
+    const config: FleetConfig = { ...DEFAULT_FLEET, nodeCount: 20_000, offlineDistribution };
+    const shares: number[] = [];
+    runChurn(createFleet(config), config, DAY, 0, {
+      first: 2 * HOUR,
+      every: 2 * HOUR,
+      take: (_time, offline) => shares.push(offline / config.nodeCount),
+    });
+    const mean = shares.reduce((a, b) => a + b, 0) / shares.length;
+    strictEqual(Math.abs(mean - 0.1) < 0.005, true, `${offlineDistribution}: ${mean}`);
+  }
+});

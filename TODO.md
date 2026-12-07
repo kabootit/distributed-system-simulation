@@ -107,6 +107,33 @@ ADR-0003 and the generator it decides
 - [x] On request: commit on `004-corpus-generator`, fast-forward `main`, push both.
 - [x] Check by hand after the push: the ADR and the design doc on GitHub.
 
+## Deliverable 5: full scale by proxy (task D)
+
+ADR-0004, the cost model and the spike that validates it
+([deliverable plan](docs/plans/2026-12-07-full-scale-by-proxy.md)):
+
+- [x] Branch `005-full-scale-by-proxy` from `main`.
+- [x] Plan in plan mode, approved, saved as `docs/plans/2026-12-07-full-scale-by-proxy.md`.
+- [x] The snapshot hook in `runChurn`, `src/proxy/` (availability and permanent loss) and the cost
+      model, with tests.
+- [x] `deno task measure:proxy`: scan, sample and exact analysis for k from 1 to 10 at 10^9 chunks;
+      permanent loss by direct simulation and importance sampling; record the results.
+- [x] `deno task measure:churn` rerun: no throughput regression from the snapshot hook.
+- [x] Found by the spike and fixed: churn started each offline node on a fresh period and took
+      days to settle; nodes now start in their long-run state, and ADR-0002 notes the change.
+- [x] `deno task cost`: each measurement's full-fidelity cost at full scale, carried verbatim by
+      ADR-0004.
+- [x] ADR-0004 from the results: the rule, the technique and validation per measurement, the
+      tolerances, the histogram, and the `fidelity` and `sliceShare` defaults.
+- [x] Design doc, project plan run variables, docs index, architecture, `CLAUDE.md` and README
+      updated.
+- [x] `docs-review` and `security-audit` skills run, findings fixed.
+- [x] Delivery note ([2026-12-07](docs/notes/2026-12-07-full-scale-by-proxy.md)).
+- [x] Check by hand: the ADR's table reads as a defensible answer for each measurement, and the
+      design doc's changes read clearly.
+- [ ] On request: commit on `005-full-scale-by-proxy`, fast-forward `main`, push both.
+- [ ] Check by hand after the push: the ADR and the design doc on GitHub.
+
 ## Decisions
 
 Each as an ADR, with its own plan in plan mode where the plan says so, and the design doc updated
@@ -116,7 +143,9 @@ with each. Each plan names its deliverable's branch, numbered on from `003`:
       and message model (Deliverable 3, above; [ADR-0002](docs/adr/0002-simulation-model.md)).
 - [x] Task B (Deliverable 4, above; [ADR-0003](docs/adr/0003-corpus-generator.md)), the corpus generator: size distribution, link structure, dedup opportunities, the mess
       and its shares, ground-truth labels.
-- [ ] Task D, full scale by proxy: the technique behind each task C measurement, and its validation.
+- [x] Task D, full scale by proxy: the technique behind each task C measurement, and its validation
+      (Deliverable 5, above; [ADR-0004](docs/adr/0004-full-scale-by-proxy.md)). Still owed by later
+      deliverables: the batching validation (crawler) and the histogram validation (serve path).
 - [ ] Replication factor k, justified explicitly.
 - [ ] Frontier and seen-set consistency, justified explicitly.
 - [ ] Store: content-addressed and immutable, or the alternative.
@@ -135,8 +164,10 @@ with each. Each plan names its deliverable's branch, numbered on from `003`:
 - [ ] Hard problem: crawl edge cases (canonicalization, many URLs per content, redirect chains,
       endless generated pages).
 - [ ] Hard problem: knowing when the crawl ends, while workers and frontier owners join and leave.
-- [ ] Hard problem: simulation limits (100,000 actors and a billion virtual assets in one machine's
-      memory and time).
+- [x] Hard problem: simulation limits (100,000 actors and a billion virtual assets in one machine's
+      memory and time): [ADR-0002](docs/adr/0002-simulation-model.md),
+      [ADR-0003](docs/adr/0003-corpus-generator.md) and
+      [ADR-0004](docs/adr/0004-full-scale-by-proxy.md).
 - [ ] Every run-variable default the plan marks "ADR".
 
 ## Additional tech

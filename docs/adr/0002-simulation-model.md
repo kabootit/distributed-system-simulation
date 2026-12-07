@@ -96,8 +96,13 @@ chunk store's index, the frontier) add arrays of their own.
   offline share equal `offlineFraction` (f) for either distribution.
 - A node returns empty with probability `returnEmptyShare`: its `used` resets to 0 and its
   `generation` increments. Otherwise it returns with everything it held.
-- A run starts each node offline with probability f and draws its first period fresh; measurements
-  of the offline share skip a warm-up period, two days in the spike, while the start settles.
+- A run starts each node offline with probability f, partway through a length-biased offline
+  period, so the fleet starts in its long-run state. Measurements of the offline share still skip
+  a two-day warm-up.
+- Changed 2026-12-07 by [ADR-0004](0004-full-scale-by-proxy.md#read-availability)'s spike: the
+  first build drew each starting offline period fresh, so starting nodes came back too soon: with
+  lognormal downtime the offline share fell to about 0.073 within six virtual hours and took four
+  to six days to return to 0.1, longer than the warm-up. The measurements in this ADR come from that first build; ADR-0004 records the rerun.
 - The measured offline share came out at 0.0995 (lognormal) and 0.1001 (exponential), against the
   target 0.1: the churn model agrees with the closed-form figure the design doc's estimates rest on.
 

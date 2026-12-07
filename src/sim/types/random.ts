@@ -9,4 +9,4 @@ export interface RandomStream {
  * The purposes that each draw from their own stream, derived from the run seed, so adding draws
  * for one purpose never shifts another's sequence.
  */
-export type StreamName = "churn" | "storage" | "network" | "corruption";
+export type StreamName = "churn" | "storage" | "network" | "corruption" | "loss";
