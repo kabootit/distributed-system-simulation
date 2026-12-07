@@ -162,8 +162,8 @@ crawler's rules) and the spike that measures them
 - [x] Delivery note ([2026-12-07](docs/notes/2026-12-07-crawl-decisions.md)).
 - [x] Check by hand: each ADR's justification reads as defensible, and the design doc's changes
       read clearly.
-- [ ] On request: commit on `006-crawl-decisions`, fast-forward `main`, push both.
-- [ ] Check by hand after the push: the ADRs and the design doc on GitHub.
+- [x] On request: commit on `006-crawl-decisions`, fast-forward `main`, push both.
+- [x] Check by hand after the push: the ADRs and the design doc on GitHub.
 
 ## Decisions
 

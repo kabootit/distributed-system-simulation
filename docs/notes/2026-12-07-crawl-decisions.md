@@ -13,8 +13,8 @@ description: "ADR-0005, ADR-0006 and ADR-0007 decide the crawl: a sharded fronti
 
 ## Status
 
-**Built, lint passing, checked by hand; not yet committed,** on the branch `006-crawl-decisions`
-(from `main` at `c491910`).
+**Built, lint passing, checked by hand, committed and pushed** to the public GitHub repo, on the
+branch `006-crawl-decisions` (from `main` at `c491910`) and on `main`, which fast-forwards to it.
 
 | Piece | State |
 | --- | --- |
@@ -160,15 +160,16 @@ Commands run on 2026-12-07, Deno 2.9.8 on an M1 Max:
   adds an import; the crawl parses only URLs the generator emits, on website.com and `.example`
   hosts, and fetches none.
 
-Checked by hand (2026-12-07), all four passed:
+Checked by hand (2026-12-07), all five passed:
 
 1. Each ADR's justification reads as defensible: at-least-once over exactly-once (ADR-0005), the
    quiet-interval rule (ADR-0006), the depth limit over a pattern budget (ADR-0007).
 2. The design doc's crawl diagram and its changed rows read clearly.
 3. ADR-0004's changed cost table and its "over budget" result read clearly.
 4. The `--allow-read=src` grant on `measure:crawl` in `deno.json` is acceptable.
+5. After the push, the ADRs and the design doc read well on GitHub.
 
-Still to check by hand, after the push: the ADRs and the design doc on GitHub.
+Still to check by hand: nothing for this deliverable.
 
 ## Follow-ups
 
