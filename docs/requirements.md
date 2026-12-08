@@ -16,6 +16,19 @@ Each requirement, the version used in testing, how to get it, and how `doctor` c
 `deno task doctor` needs no permissions: it reads only what Deno reports about itself and the
 machine.
 
+## What a full-scale crawl needs
+
+`deno task crawl` crawls 10^9 assets, and stops and fails past 10 minutes of wall time or 16 GB
+of resident memory ([ADR-0008](adr/0008-crawl-at-full-scale.md#the-limits)). On the test machine
+(8 performance and 2 efficiency cores) four runs took 431 to 444 s and 13.3 to 14.1 GB. Before
+starting one:
+
+- **Memory:** 16 GB free. The task prints its expected time and memory first.
+- **Cores:** it starts 3 loop threads and 5 fetch threads, and each loop thread wants a core to
+  itself. A machine with other cores wants its own layout: `--threads=` and `--fetch-threads=`.
+  Any other machine is untested.
+- **A smaller crawl:** `--assets=100000000` took 43 s and 4.3 GB.
+
 ## Deno modules
 
 None yet. The project imports only its own files and `node:assert/strict`, a Deno built-in, so it

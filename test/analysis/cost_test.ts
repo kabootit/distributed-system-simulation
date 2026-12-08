@@ -23,12 +23,13 @@ Deno.test("work takes its units over its rate", () => {
   strictEqual(seconds({ unit: "events", units: 600, perSecond: 4, bytes: 0 }), 150);
 });
 
-Deno.test("the crawl costs its assets at the measured rate, per link or batched", () => {
+Deno.test("the crawl costs its assets at the measured rates and memory, by URL text or by ids", () => {
   const [crawl] = costRows();
   const i = COST_INPUTS;
   strictEqual(seconds(crawl.full), i.assets / i.crawlAssetsPerSecond);
-  strictEqual(seconds(crawl.proxy!), i.assets / i.crawlAssetsPerSecondBatched);
+  strictEqual(seconds(crawl.proxy!), i.assets / i.crawlAssetsPerSecondByIds);
   strictEqual(crawl.full.bytes, i.assets * i.crawlBytesPerAsset);
+  strictEqual(crawl.proxy!.bytes, i.assets * i.crawlBytesPerAssetByIds);
   strictEqual(seconds(crawl.proxy!) < seconds(crawl.full), true);
 });
 
@@ -70,10 +71,19 @@ Deno.test("auto picks full fidelity while it fits, then proxies, and says when t
   strictEqual(choices.at(-1)!.bytes, 2_000);
 });
 
-Deno.test("the measured crawl puts a default run over budget from its first measurement", () => {
+Deno.test("the crawl by ids fits a default run's budget, and the crawl by URL text never did", () => {
   const choices = chooseFidelity(costRows());
   strictEqual(choices[0].choice, "proxy");
-  strictEqual(choices.every((c) => c.overBudget), true);
+  strictEqual(choices[0].seconds < COST_INPUTS.budgetSeconds, true);
+  strictEqual(choices[0].bytes < COST_INPUTS.budgetBytes, true);
+  strictEqual(choices.some((c) => c.overBudget), false, "the whole run stays inside the budget");
+  // With the spike's crawl by text in place of the crawl by ids, every measurement is over.
+  const byText: CostInputs = {
+    ...COST_INPUTS,
+    crawlAssetsPerSecondByIds: 46_600,
+    crawlBytesPerAssetByIds: COST_INPUTS.crawlBytesPerAsset,
+  };
+  strictEqual(chooseFidelity(costRows(byText), byText).every((c) => c.overBudget), true);
 });
 
 Deno.test("numbers and durations print in readable units", () => {

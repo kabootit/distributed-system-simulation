@@ -8,7 +8,7 @@ import { canonicalUrl, ORIGIN } from "../corpus/assets.ts";
 import { linksOf } from "../corpus/links.ts";
 import type { Corpus } from "../corpus/types/assets.ts";
 import { judgeLink } from "./canonical.ts";
-import { assetIdOf } from "./frontier.ts";
+import { assetIdOf } from "./keys.ts";
 import type { CrawlRules } from "./types/canonical.ts";
 import type { LinkWork } from "./types/link_work.ts";
 

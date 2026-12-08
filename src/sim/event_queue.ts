@@ -2,8 +2,72 @@
  * The discrete-event queue (ADR-0002): a binary min-heap over parallel typed arrays, ordered by
  * virtual time and then by insertion, so equal times come out in the order they went in and a run
  * is deterministic. No object per event: the hot loop reuses one `QueuedEvent`.
+ *
+ * Beside the heap the queue can hold lanes (ADR-0008). A lane takes events whose times never go
+ * down from one push to the next, such as timers of one fixed length, and keeps them first in,
+ * first out. Events leave the queue in the same order whether they sit in the heap or in a lane;
+ * a lane only keeps long-lived timers from making the heap large and slow.
  */
 import type { QueuedEvent } from "./types/event_queue.ts";
+
+/** A first-in, first-out run of events in typed arrays, as a ring that doubles when full. */
+class Lane {
+  time: Float64Array;
+  seq: Float64Array;
+  kind: Uint8Array;
+  node: Uint32Array;
+  head = 0;
+  count = 0;
+  /** The time of the last event pushed: the next may not be earlier. */
+  last = -Infinity;
+
+  constructor(capacity: number) {
+    this.time = new Float64Array(capacity);
+    this.seq = new Float64Array(capacity);
+    this.kind = new Uint8Array(capacity);
+    this.node = new Uint32Array(capacity);
+  }
+
+  push(time: number, seq: number, kind: number, node: number): void {
+    if (this.count === this.time.length) this.#grow();
+    const at = (this.head + this.count++) & (this.time.length - 1);
+    this.time[at] = time;
+    this.seq[at] = seq;
+    this.kind[at] = kind;
+    this.node[at] = node;
+    this.last = time;
+  }
+
+  /** Move the oldest event into `out`. The lane must not be empty. */
+  shiftInto(out: QueuedEvent): void {
+    out.time = this.time[this.head];
+    out.kind = this.kind[this.head];
+    out.node = this.node[this.head];
+    this.head = (this.head + 1) & (this.time.length - 1);
+    this.count--;
+  }
+
+  #grow(): void {
+    const old = this.time.length;
+    const next = new Lane(2 * old);
+    // A loop: the ring's events, oldest first, go to the front of the larger arrays.
+    for (let i = 0; i < this.count; i++) {
+      const at = (this.head + i) & (old - 1);
+      next.time[i] = this.time[at];
+      next.seq[i] = this.seq[at];
+      next.kind[i] = this.kind[at];
+      next.node[i] = this.node[at];
+    }
+    this.time = next.time;
+    this.seq = next.seq;
+    this.kind = next.kind;
+    this.node = next.node;
+    this.head = 0;
+  }
+}
+
+/** A lane's first capacity; a power of two, as the ring's arithmetic needs. */
+const LANE_CAPACITY = 1024;
 
 export class EventQueue {
   #time: Float64Array;
@@ -12,22 +76,31 @@ export class EventQueue {
   #node: Uint32Array;
   #size = 0;
   #nextSeq = 0;
+  #lanes: Lane[];
 
-  constructor(capacity = 1024) {
+  /** A queue with room for `capacity` events in its heap before it grows, and `lanes` lanes. */
+  constructor(capacity = 1024, lanes = 0) {
     this.#time = new Float64Array(capacity);
     this.#seq = new Float64Array(capacity);
     this.#kind = new Uint8Array(capacity);
     this.#node = new Uint32Array(capacity);
+    this.#lanes = Array.from({ length: lanes }, () => new Lane(LANE_CAPACITY));
   }
 
   get size(): number {
-    return this.#size;
+    return this.#lanes.reduce((sum, lane) => sum + lane.count, this.#size);
   }
 
   /** Bytes the queue's arrays hold, for the memory measurement. */
   get bytes(): number {
-    return this.#time.byteLength + this.#seq.byteLength + this.#kind.byteLength +
+    const heap = this.#time.byteLength + this.#seq.byteLength + this.#kind.byteLength +
       this.#node.byteLength;
+    return this.#lanes.reduce(
+      (sum, lane) =>
+        sum + lane.time.byteLength + lane.seq.byteLength + lane.kind.byteLength +
+        lane.node.byteLength,
+      heap,
+    );
   }
 
   push(time: number, kind: number, node: number): void {
@@ -39,8 +112,51 @@ export class EventQueue {
     this.#siftUp(this.#size++);
   }
 
+  /**
+   * Add an event to a lane. Its time may not be earlier than that of the lane's last event; the
+   * event still leaves the queue in its place by time and insertion among all events.
+   */
+  pushInOrder(lane: number, time: number, kind: number, node: number): void {
+    const into = this.#lanes[lane];
+    if (time < into.last) {
+      throw new Error(`event queue: lane ${lane} takes times in order, and ${time} is early`);
+    }
+    into.push(time, this.#nextSeq++, kind, node);
+  }
+
+  /** The time of the earliest event, or Infinity when the queue is empty. */
+  nextTime(): number {
+    let earliest = this.#size > 0 ? this.#time[0] : Infinity;
+    // A loop over the lanes, as in `popInto`: a windowed loop asks before every event.
+    for (let i = 0; i < this.#lanes.length; i++) {
+      const lane = this.#lanes[i];
+      if (lane.count > 0 && lane.time[lane.head] < earliest) earliest = lane.time[lane.head];
+    }
+    return earliest;
+  }
+
   /** Move the earliest event into `out`; false when the queue is empty. */
   popInto(out: QueuedEvent): boolean {
+    // The earliest of the heap's top and each lane's oldest event, by time and then insertion.
+    let from: Lane | undefined;
+    let time = this.#size > 0 ? this.#time[0] : Infinity;
+    let seq = this.#size > 0 ? this.#seq[0] : Infinity;
+    // A loop over the lanes: a handful at most, on the path of every event.
+    for (let i = 0; i < this.#lanes.length; i++) {
+      const lane = this.#lanes[i];
+      if (lane.count === 0) continue;
+      const laneTime = lane.time[lane.head];
+      const laneSeq = lane.seq[lane.head];
+      if (laneTime < time || (laneTime === time && laneSeq < seq)) {
+        from = lane;
+        time = laneTime;
+        seq = laneSeq;
+      }
+    }
+    if (from !== undefined) {
+      from.shiftInto(out);
+      return true;
+    }
     if (this.#size === 0) return false;
     out.time = this.#time[0];
     out.kind = this.#kind[0];

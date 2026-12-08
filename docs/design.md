@@ -367,7 +367,7 @@ The project plan's hard problems, each with the baseline answer and what decides
 | Corrupt or wrong bytes | hash on every read and write, scrubbing, replacement from a good copy | ADR on redundancy and repair |
 | Crawl edge cases | canonicalization, scope rules, redirects back through the frontier, a depth limit, each scored against ground truth | [ADR-0007](adr/0007-crawler-rules.md) (decided) |
 | Knowing when the crawl ends | each shard reports its counters; complete when every shard's quiet interval covers one instant, recorded by the coordination group; no signal came early in any run, harsh churn included | [ADR-0006](adr/0006-coordination-and-completion.md) (decided) |
-| Simulation limits | full fidelity where a cost model says it fits a 16 GB, 10-minute run, a validated proxy elsewhere ([The simulation](#the-simulation)); the model measured at about 5 million events a second and 50 bytes a node, the corpus at about 5.2 million assets a second with nothing stored, and a scan of every chunk's holders at about 54 million chunks a second | [ADR-0002](adr/0002-simulation-model.md), [ADR-0003](adr/0003-corpus-generator.md) and [ADR-0004](adr/0004-full-scale-by-proxy.md) (decided) |
+| Simulation limits | full fidelity where a cost model says it fits a 16 GB, 10-minute run, a validated proxy elsewhere ([The simulation](#the-simulation)); the model measured at about 5 million events a second and 50 bytes a node, the corpus at about 5.2 million assets a second with nothing stored, a scan of every chunk's holders at about 54 million chunks a second, and the crawl of all 10^9 assets in 431 to 444 s and at most 14.1 GB, on 3 loop threads and 5 fetch threads | [ADR-0002](adr/0002-simulation-model.md), [ADR-0003](adr/0003-corpus-generator.md), [ADR-0004](adr/0004-full-scale-by-proxy.md) and [ADR-0008](adr/0008-crawl-at-full-scale.md) (decided) |
 
 ## Estimates
 
@@ -440,10 +440,12 @@ sets out how it reaches full scale; in short:
   sample meets every target: about 86 TB in all, 40 B to 100 MB per file, each share within 5
   standard errors. Page bytes arrive with the crawler.
 - **The network** is a model inside the process: a message from one node to another arrives after a
-  lognormal delay (median 50 ms), or never, if the receiver is offline. Bandwidth is not a variable
-  ([ADR-0002](adr/0002-simulation-model.md#network-and-messages)).
+  lognormal delay (median 50 ms, at least 5 ms), or never, if the receiver is offline. Bandwidth
+  is not a variable ([ADR-0002](adr/0002-simulation-model.md#network-and-messages)).
 - **Time** is virtual: a discrete-event loop jumps from one event to the next, so idle periods cost
-  nothing.
+  nothing. The crawl runs several such loops, one per thread and each over some of the frontier's
+  shards, in step through windows of 5 ms of virtual time, and the same seed gives the same crawl
+  on any number of threads ([ADR-0008](adr/0008-crawl-at-full-scale.md#the-windowed-engine)).
 - **Full scale by proxy:** virtual bytes, implicit state, compact state, discrete-event time,
   full-fidelity slices and rare-event estimation keep the cost down while the numbers hold at the
   target scale. A cost model gives each measurement's full-fidelity cost at full scale; a run takes
@@ -453,5 +455,11 @@ sets out how it reaches full scale; in short:
   chunks, by sampling and by exact analysis agree within 5 standard errors; permanent loss, too rare
   to observe at the target rates, comes from importance sampling, which agrees with direct
   simulation at raised rates.
+- **The crawl at full scale** carries each link as the numbers the corpus draws, not as URL
+  text, and holds every URL as a compact key. A hash of the key picks 1% of URLs to fetch by text
+  as well, through the crawler's rules and the simulated server, and the two must agree exactly.
+  Four runs crawled all 990,000,000 reachable assets of the 10^9 in 431 to 444 s and 13.3 to
+  14.1 GB, inside the hard limits of 10 minutes and 16 GB, with no disagreement on 14.3 million
+  sampled URLs ([ADR-0008](adr/0008-crawl-at-full-scale.md#the-runs-at-109-assets)).
 - **Every run** writes its resolved configuration, results and report under `runs/`, with the
   estimates above beside the simulated values they predict.

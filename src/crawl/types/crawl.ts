@@ -1,5 +1,6 @@
 /** Types for src/crawl/crawl.ts. */
 import type { CrawlRules, FetchOutcome, SkipReason } from "./canonical.ts";
+import type { BatchWork, FetchMode } from "./fetch_work.ts";
 
 /**
  * How the simulation carries a batch's work: `perLink` gives every fetch, link and acknowledgment
@@ -29,12 +30,36 @@ export interface CrawlConfig {
   /** How long an idle worker waits before asking its shard again. */
   parkTimeout: number;
   eventMode: EventMode;
+  /** How a fetch gets its answer and links: by URL text, or from the generator's numbers. */
+  work: FetchMode;
+  /** In `ids` mode: the share of URLs also fetched by text, which must agree (`sliceShare`). */
+  sampleShare: number;
   /** Whether nodes churn; without churn every node stays online. */
   churn: boolean;
-  /** The run stops here if the completion signal has not come. */
+  /** The run stops here, in virtual time, if the completion signal has not come. */
   timeLimit: number;
+  /** The run stops past this many seconds of wall time, or this many bytes of resident memory. */
+  wallLimit: number;
+  memoryLimit: number;
+  /** Whether to time the loop's work by kind of event, at the cost of two clock reads an event. */
+  profile: boolean;
   rules: CrawlRules;
 }
+
+/**
+ * The crawl's timers of fixed length, each with a lane of its own in the event queue: a batch's
+ * lease, and a parked worker's wait.
+ */
+export type TimerLane = "expire" | "park";
+
+/**
+ * What a loop thread of the windowed crawl does in each window, for its profile: run its events,
+ * exchange work with the fetch threads, meet the other loop threads, and take its mail.
+ */
+export type WindowPhase = "events" | "fetchRing" | "meet" | "mail";
+
+/** A limit of the machine that stopped a crawl before its completion signal. */
+export type StopReason = "wallLimit" | "memoryLimit";
 
 /** The events the crawl puts on the queue, beside churn's. */
 export type CrawlEvent =
@@ -55,13 +80,18 @@ export type CrawlEvent =
   | "poll"
   | "report";
 
-/** One leased batch of URLs, as its shard and its worker see it. */
+/**
+ * One leased batch of URLs, as its shard and its worker see it. Its first four fields are a
+ * fetch request: the URLs' keys and link depths.
+ */
 export interface Batch {
+  count: number;
+  numbers: Uint32Array<ArrayBuffer>;
+  codes: Uint8Array<ArrayBuffer>;
+  depths: Uint8Array<ArrayBuffer>;
   id: number;
   shard: number;
   worker: number;
-  keys: number[];
-  depths: number[];
   /** The next URL to fetch. */
   next: number;
   fetchedAll: boolean;
@@ -72,9 +102,18 @@ export interface Batch {
   expired: boolean;
   /** The worker's side: it went offline with the batch in hand. */
   abandoned: boolean;
-  /** In `batched` mode: the links found, not yet delivered. */
-  linkKeys: number[];
-  linkDepths: number[];
+  /** In `batched` mode: the result of the batch's fetches, once the worker has made them. */
+  work: BatchWork | undefined;
+  /** Bytes of the assets among the URLs fetched so far, counted when the batch is done. */
+  bytes: number;
+  /** In `batched` mode: followed links not yet delivered to their shards. */
+  linksLeft: number;
+  /**
+   * In `batched` mode, after a first delivery: the links whose shard had no owner then, as
+   * number, code and depth, three entries a link. Undefined before the first delivery, when the
+   * links are still those of `work`.
+   */
+  undelivered: number[] | undefined;
   /** When the worker's current fetch event started and when it ends; 0 before the batch arrives. */
   fetchStart: number;
   fetchEnd: number;
@@ -91,7 +130,10 @@ export interface CrawlStats {
   /** URLs still pending or leased when the run stopped; any at completion is an early signal. */
   unfinished: number;
   fetches: number;
-  /** Fetches of a URL some worker had fetched before. */
+  /**
+   * Fetches beyond one for each URL done or still in a worker's hands when the run stopped. Once
+   * the crawl completes, that is every fetch of a URL some worker had fetched before.
+   */
   duplicateFetches: number;
   /** Stored pages that are not assets: trap pages inside the depth limit. */
   storedOther: number;
@@ -129,6 +171,27 @@ export interface CrawlStats {
    * upper bound on the crawl's state, since it includes memory not yet collected.
    */
   memoryBytes: number;
+  /** Bytes of the assets fetched, each asset counted once. */
+  bytesFetched: number;
+  /**
+   * Links sent whose target a fetch found already seen, so that they reached the loop as a shard
+   * to count and not as a key to look up. How many depends on when each fetch ran.
+   */
+  linksSeenAhead: number;
+  /** URLs fetched both by ids and by text, and how many of them disagreed; both 0 in `text` mode. */
+  sampled: number;
+  mismatches: number;
+  /** Times a loop thread had to wait for a fetch thread's result; 0 with no fetch threads. */
+  resultWaits: number;
+  /** The most resident memory the process held at any check, in bytes. */
+  peakRss: number;
+  /** Set when a limit of the machine stopped the run. */
+  stoppedBy: StopReason | undefined;
+  /**
+   * With `profile` on: the loop's wall seconds by kind of event, with churn under `churn`; from
+   * the windowed engine, loop thread 0's wall seconds by phase of a window. Empty otherwise.
+   */
+  loopSeconds: Partial<Record<CrawlEvent | "churn" | WindowPhase, number>>;
   /** Wall time, in seconds. */
   seconds: number;
 }

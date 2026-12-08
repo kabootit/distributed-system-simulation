@@ -165,6 +165,65 @@ crawler's rules) and the spike that measures them
 - [x] On request: commit on `006-crawl-decisions`, fast-forward `main`, push both.
 - [x] Check by hand after the push: the ADRs and the design doc on GitHub.
 
+## Deliverable 7: the crawl at full scale
+
+ADR-0008 and the crawl that runs 10^9 assets inside two hard limits, 10 minutes of wall time and
+16 GB ([deliverable plan](docs/plans/2026-12-07-crawl-at-full-scale.md)):
+
+- [x] Branch `007-crawl-at-full-scale` from `main`.
+- [x] Plan in plan mode, approved, saved as `docs/plans/2026-12-07-crawl-at-full-scale.md`.
+- [x] `drawLinks`: a page's links as classes and numbers, with `linksOf` on top and unchanged.
+- [x] Compact keys for every URL, and the frontier's seen bits, key set and chunked queues.
+- [x] The fetch work by text and by ids, with exact agreement on every URL of a small corpus.
+- [x] The id path inline in the loop: every count identical to the text path at 10^6 assets.
+- [x] The fetch work on worker threads ahead of the loop: every count identical at any thread
+      count.
+- [x] `deno task crawl`, with its two limits.
+- [x] Found while measuring and changed: fetches read the frontier's seen bits and send a link to
+      a URL already seen as its shard alone; a result carries totals per batch; duplicate fetches
+      are fetches beyond one per URL done; one draw for a batch's fetch time; the frontier's
+      queues staged and flat; lease and park timers in lanes beside the event heap.
+- [ ] Validation at 10^7 assets: `deno task measure:crawl --assets=10000000`, once. Not done,
+      and dropped: the run needs about 44 minutes, and the limit of 10 minutes holds for every
+      run. Started on 2026-12-07 and stopped at 29 minutes. Validation against the text path
+      rests on 10^6 assets.
+- [x] `measure:crawl` refuses a run it expects to pass 10 minutes, and stops its crawls at the
+      limit.
+- [ ] The first gate: three runs at 10^8 assets, each 30 s or less, predicting 12 GB or less at
+      10^9. Not met on 2026-12-07: 64 s and 3.2 GB at 10^8 assets, with every check passing. The
+      loop's own thread is the limit, whatever the thread count. The continuation's gate, below,
+      replaced it.
+- [x] One run at 10^9 assets, asked for with the gate not met (2026-12-07): stopped at the
+      600 s limit with 968,686,955 of 990,000,000 assets done and 11.16 GB at its highest;
+      zero sample mismatches. The one-loop engine fails the limit by about 3%. Decided the same
+      day: split the loop across threads (the plan's continuation).
+- [x] The 5 ms floor on message delays, a random stream per process, delays from a hash; the
+      mailboxes and the barrier on shared memory, with tests.
+- [x] The windowed engine on one thread: shards and the group as processes, inline fetches;
+      against the one-loop reference (the same assets and outcomes without churn; duplicates
+      within 30% under harsh churn).
+- [x] The windowed engine on threads: every count identical on 1, 2, 3 and 4 loop threads in
+      tests, and on 3 at 10^6 assets.
+- [x] Fetch threads over shared slots; both layouts measured at 10^8 assets (62.8 s with fetches
+      on the loop threads, 43.1 s on 3 loop and 5 fetch threads); the faster one the default.
+- [x] The old pool removed; `crawl.ts` back to a synchronous loop; scenarios and `measure:crawl`
+      run the windowed engine beside the one loop (22 crawls, 16 mirror checks).
+- [x] The new gate: 10^8 assets in 45 s or less. Met: 43.1 s.
+- [x] Three runs at 10^9 assets inside 10 minutes and 16 GB, every reachable asset done, zero
+      sample mismatches: 443.5 s and 13.78 GB, 434.8 s and 13.26 GB, 430.5 s and 13.90 GB
+      (2026-12-07). One earlier run, a build before: 438.0 s and 14.06 GB.
+- [x] Cost model inputs measured, `deno task cost` rerun, ADR-0004's tables updated.
+- [x] ADR-0008; the notes in ADR-0002; ADR-0005's seen-set section and tables; ADR-0007's
+      deepest asset.
+- [x] Design doc, requirements, docs index, architecture, `CLAUDE.md` and README updated.
+- [x] `docs-review` and `security-audit` skills run, the fault pass done, findings fixed.
+- [x] Delivery note.
+- [x] Check by hand: ADR-0008 reads as a defensible answer, the `--allow-read=src` grant on
+      `crawl`, the full-scale tables, the 5 ms floor in ADR-0002, the limit on every run, and the
+      deepest asset at half the depth limit (ADR-0007), which stays at 32.
+- [ ] On request: commit on `007-crawl-at-full-scale`, fast-forward `main`, push both.
+- [ ] Check by hand after the push: the ADRs and the design doc on GitHub.
+
 ## Decisions
 
 Each as an ADR, with its own plan in plan mode where the plan says so, and the design doc updated

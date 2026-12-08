@@ -9,8 +9,9 @@ export interface CostInputs {
   chunkChecksPerSecond: number;
   episodesPerSecond: number;
   crawlAssetsPerSecond: number;
-  crawlAssetsPerSecondBatched: number;
   crawlBytesPerAsset: number;
+  crawlAssetsPerSecondByIds: number;
+  crawlBytesPerAssetByIds: number;
   assets: number;
   nodes: number;
   /** Empty returns per node per day, from `returnEmptyShare` and the churn cycle. */

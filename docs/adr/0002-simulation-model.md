@@ -65,12 +65,21 @@ small configurable probability.**
   the order they went in.
 - The queue keeps its events in parallel typed arrays (time, insertion counter, kind, node), and
   the loop reuses one event record, so the hot path allocates nothing per event.
+- Amended 2026-12-07 by [ADR-0008](0008-crawl-at-full-scale.md#the-windowed-engine): the crawl at
+  full scale runs several such loops, one per thread, each over some of the frontier's shards.
+  The threads advance in step through windows of 5 ms of virtual time and exchange messages
+  between windows, and the same seed gives the same crawl on any number of threads. Timers of one
+  fixed length (a batch's lease, a parked worker's wait) sit in first-in, first-out lanes beside
+  the heap, and leave in the order the heap alone would give.
 
 ### Determinism
 
 - Every random draw comes from a seeded xoshiro128** generator, with one independent stream per
   purpose (`churn`, `storage`, `network`, `corruption`), each seeded from the run seed and the
-  purpose's name. Adding draws for one purpose never shifts another's sequence.
+  purpose's name. Adding draws for one purpose never shifts another's sequence. A purpose can
+  also have one stream per simulated process, seeded from the process's index as well
+  ([ADR-0008](0008-crawl-at-full-scale.md#the-windowed-engine)), so a process draws the same
+  numbers whichever thread runs it.
 - The same configuration and seed give the same results, which `test/sim/fleet_test.ts` checks.
 
 ### Node state
@@ -114,7 +123,12 @@ plan's largest file, so the store cannot assume a node holds a whole file.
 
 ### Network and messages
 
-- A message from one node to another arrives after a lognormal delay (median 50 ms, spread 0.5).
+- A message from one node to another arrives after a lognormal delay (median 50 ms, spread 0.5),
+  and never sooner than 5 ms. The floor dates from 2026-12-07
+  ([ADR-0008](0008-crawl-at-full-scale.md#what-changes-in-the-simulation-model)): it gives threads
+  that each simulate a part of the system a span in which nothing sent can arrive. It touches
+  about 2 draws in a million, the lognormal's tail 4.6 standard deviations below its median (a
+  closed form).
 - It reaches the receiver only if the receiver is online when it arrives; a node that is offline
   cannot send. A lost message is the protocol's to notice, by timeout or retry.
 - There is no bandwidth or connection limit, as the plan sets.
@@ -139,7 +153,7 @@ each one is **unvalidated**; a run can override every one:
 | `returnEmptyShare` | 0.001 | about 1,800 empty returns per 30 days at the target scale (measured: 1,828), so repair after real loss happens every day of a run |
 | `nodeStorageSpread` | 2 (lognormal spread of capacities) | a wide spread from phones to home servers, with some nodes too small for a 100 MB file (measured: 763) |
 | `corruptionRate` | 10^-6 per read | rare, but frequent enough that a full-scale run, with billions of reads, exercises the verify-and-replace path |
-| message delay | lognormal, median 50 ms, spread 0.5 | home connections over the internet; bandwidth stays unlimited by the plan |
+| message delay | lognormal, median 50 ms, spread 0.5, at least 5 ms | home connections over the internet; bandwidth stays unlimited by the plan |
 
 ## Options considered
 

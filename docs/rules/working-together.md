@@ -16,6 +16,11 @@ the context to read them.
 - **Long runs only on request.** A full-fidelity run at full scale is opt-in, prints its expected
   time and memory before it starts, and runs only when asked; the reply to the request states that
   estimate again.
+- **No run takes more than 10 minutes or 16 GB on the test machine.** The limit is the user's,
+  and it is hard: it holds for the crawl at full scale and for every measurement and validation
+  run. A task prints its estimate first, does not start a run it expects to pass the limit, and
+  stops one that reaches it. An approval given with a lower estimate does not cover a run whose
+  estimate has since grown; the answer to a run that cannot fit is a smaller or different run.
 - **Test tool behavior before designing on it.** When a design depends on how a library, Deno or the
   operating system behaves (whether a library accepts an injected clock, how fast a typed-array scan
   runs on this machine), test it first and record the result in the plan or a delivery note. Docs

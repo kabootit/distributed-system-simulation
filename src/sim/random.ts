@@ -42,9 +42,13 @@ function nameHash(name: string): number {
   return [...name].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193), 0x811c9dc5) >>> 0;
 }
 
-/** The stream for one purpose, derived from the run seed. */
-export function createStream(seed: number, name: StreamName): RandomStream {
-  const mix = splitmix32((seed ^ nameHash(name)) | 0);
+/**
+ * The stream for one purpose, derived from the run seed. `index` gives one stream of that
+ * purpose to each of several parts of the system (a frontier shard, say), so that a part's
+ * draws do not depend on what the other parts draw; index 0 is the purpose's plain stream.
+ */
+export function createStream(seed: number, name: StreamName, index = 0): RandomStream {
+  const mix = splitmix32((seed ^ nameHash(name) ^ Math.imul(index, 0x9e3779b1)) | 0);
   const state = Uint32Array.from({ length: 4 }, mix);
   return { next: (): number => xoshiro128ss(state) / TWO_32 };
 }

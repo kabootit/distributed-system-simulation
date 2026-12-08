@@ -1,8 +1,16 @@
-import { strictEqual } from "node:assert/strict";
+import { deepStrictEqual, strictEqual } from "node:assert/strict";
 import { createCorpus } from "../../src/corpus/assets.ts";
 import { DEFAULT_CORPUS } from "../../src/corpus/config.ts";
 import { childrenOf, resourcesOf } from "../../src/corpus/layout.ts";
-import { groupShares, linksOf, MESS_CLASSES } from "../../src/corpus/links.ts";
+import {
+  CLASS_CODE,
+  createDraws,
+  drawLinks,
+  groupShares,
+  linksOf,
+  MESS_CLASSES,
+  URL_CLASSES,
+} from "../../src/corpus/links.ts";
 import type { CorpusConfig } from "../../src/corpus/types/config.ts";
 import type { MessGroup } from "../../src/corpus/types/links.ts";
 
@@ -56,4 +64,46 @@ Deno.test("cross-links favor low ids: the home page draws far more than its shar
       .length;
   // Log-uniform over 19,800 ids gives id 0 a chance of ln 2 / ln 19,801, about 7%, per cross-link.
   strictEqual(toHome > pages.length, true, `links to the home page: ${toHome}`);
+});
+
+/** FNV-1a over a text's characters, carried on from `hash`. */
+function fnv(hash: number, text: string): number {
+  // A loop: a running hash, each step from the last.
+  let h = hash;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/** A checksum of every link of the given pages: href, class and target. */
+function linksChecksum(of: typeof corpus, ids: number[]): number {
+  return ids.reduce((h, page) => fnv(h, JSON.stringify(linksOf(of, page))), 0x811c9dc5);
+}
+
+Deno.test("linksOf gives the links it gave before drawLinks: checksums taken before the split", () => {
+  strictEqual(linksChecksum(corpus, pages), 2_899_166_057);
+  const full = createCorpus(DEFAULT_CORPUS);
+  const step = Math.floor(full.layout.pages / 1_000);
+  const sample = Array.from({ length: 1_000 }, (_, i) => i * step);
+  strictEqual(linksChecksum(full, sample), 2_045_196_938);
+});
+
+Deno.test("drawLinks gives each link's class and target as linksOf labels them, in order", () => {
+  const draws = createDraws(1);
+  const differing = pages.slice(0, 1_000).filter((page) => {
+    const links = linksOf(corpus, page);
+    const count = drawLinks(corpus, page, draws);
+    return count !== links.length ||
+      links.some((link, i) =>
+        URL_CLASSES[draws.classCode[i]] !== link.urlClass ||
+        (link.target !== undefined && link.target !== draws.target[i])
+      );
+  });
+  deepStrictEqual(differing, []);
+});
+
+Deno.test("every class has a code of its own, and the codes count up from 0", () => {
+  deepStrictEqual(
+    URL_CLASSES.map((urlClass) => CLASS_CODE[urlClass]),
+    URL_CLASSES.map((_, i) => i),
+  );
 });

@@ -48,6 +48,19 @@ Deno.test("a stream repeats for the same seed and purpose, and differs otherwise
   notDeepStrictEqual(draw(createStream(1, "churn")), draw(createStream(1, "storage")));
 });
 
+Deno.test("each process of a purpose has its own stream, the same wherever it is made", () => {
+  const draw = (s: RandomStream): number[] => Array.from({ length: 5 }, () => s.next());
+  const streams = Array.from(
+    { length: 1_025 },
+    (_, index) => draw(createStream(1, "network", index)),
+  );
+  strictEqual(new Set(streams.map((draws) => draws.join())).size, 1_025, "no two alike");
+  deepStrictEqual(streams[0], draw(createStream(1, "network")), "index 0 is the purpose's own");
+  deepStrictEqual(streams[700], draw(createStream(1, "network", 700)));
+  notDeepStrictEqual(streams[700], draw(createStream(2, "network", 700)));
+  notDeepStrictEqual(streams[700], draw(createStream(1, "churn", 700)));
+});
+
 Deno.test("uniform draws stay in [0, 1) with mean 1/2 (seed 1, 200,000 draws, 1%)", () => {
   const s = createStream(1, "churn");
   const draws = Array.from({ length: SAMPLES }, () => s.next());

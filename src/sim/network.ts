@@ -15,19 +15,51 @@ export const DELAY_SPREAD = 0.5;
 /** A lognormal's mean for a given median and spread. */
 const DELAY_MEAN = DELAY_MEDIAN * Math.exp(DELAY_SPREAD * DELAY_SPREAD / 2);
 
+/**
+ * The shortest delay a message can have, 5 ms. A lognormal with this median and spread falls
+ * below it about twice in a million draws, so the floor changes almost nothing; it is what lets
+ * threads that simulate different parts of the system run 5 ms of virtual time apart, since no
+ * message sent inside such a window arrives inside it (ADR-0008).
+ */
+export const DELAY_FLOOR = 5_000;
+
 /** One message's delay. */
 export function networkDelay(stream: RandomStream): number {
-  return lognormal(stream, DELAY_MEAN, DELAY_SPREAD);
+  return Math.max(DELAY_FLOOR, lognormal(stream, DELAY_MEAN, DELAY_SPREAD));
 }
 
 /**
- * Payloads for messages in flight: three numbers each, in typed arrays, with freed slots reused,
- * so the event queue keeps one integer per event and a message costs no object.
+ * One message's delay from two uniform numbers in [0, 1), for a delay that must come out the
+ * same wherever it is worked out: the caller draws the two from a hash of what the message is.
+ */
+export function delayFrom(u1: number, u2: number): number {
+  const z = Math.sqrt(-2 * Math.log(1 - u1)) * Math.cos(2 * Math.PI * u2);
+  const delay = DELAY_MEAN * Math.exp(DELAY_SPREAD * z - (DELAY_SPREAD * DELAY_SPREAD) / 2);
+  return Math.max(DELAY_FLOOR, delay);
+}
+
+/** A delay's variance as a share of its squared mean: exp(spread²) - 1 for a lognormal. */
+const DELAY_RELATIVE_VARIANCE = Math.exp(DELAY_SPREAD * DELAY_SPREAD) - 1;
+
+/**
+ * The total of `count` delays in one draw (ADR-0008): a lognormal with the sum's exact mean and
+ * variance. A sum of lognormals is close to lognormal at this spread, so a batch of fetches, whose
+ * single delays nothing observes, costs one draw in place of two per fetch.
+ */
+export function totalDelay(stream: RandomStream, count: number): number {
+  const sigma = Math.sqrt(Math.log(1 + DELAY_RELATIVE_VARIANCE / count));
+  return Math.max(count * DELAY_FLOOR, lognormal(stream, count * DELAY_MEAN, sigma));
+}
+
+/**
+ * Payloads for messages in flight: up to four numbers each, in typed arrays, with freed slots
+ * reused, so the event queue keeps one integer per event and a message costs no object.
  */
 export class MessagePool {
   #a: Float64Array;
   #b: Float64Array;
   #c: Float64Array;
+  #d: Float64Array;
   #free: number[] = [];
   #next = 0;
 
@@ -35,16 +67,22 @@ export class MessagePool {
     this.#a = new Float64Array(capacity);
     this.#b = new Float64Array(capacity);
     this.#c = new Float64Array(capacity);
+    this.#d = new Float64Array(capacity);
   }
 
   /** Store a payload; the returned slot goes into the event. */
-  put(a: number, b: number, c: number): number {
+  put(a: number, b: number, c: number, d = 0): number {
     const slot = this.#free.pop() ?? this.#next++;
     if (slot === this.#a.length) this.#grow();
     this.#a[slot] = a;
     this.#b[slot] = b;
     this.#c[slot] = c;
+    this.#d[slot] = d;
     return slot;
+  }
+
+  d(slot: number): number {
+    return this.#d[slot];
   }
 
   a(slot: number): number {
@@ -78,5 +116,6 @@ export class MessagePool {
     this.#a = grown(this.#a);
     this.#b = grown(this.#b);
     this.#c = grown(this.#c);
+    this.#d = grown(this.#d);
   }
 }

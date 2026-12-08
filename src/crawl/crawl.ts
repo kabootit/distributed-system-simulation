@@ -10,33 +10,44 @@
  *   repeat fetch, never a lost URL (at-least-once).
  * - A shard whose owner stays offline past the shard lease gets a new owner from the coordination
  *   group, when the group has a majority online, after a modeled log replay.
- * - The group polls every shard for its counters and records completion on two snapshots in a row
- *   in which every shard is idle and no counter moved.
+ * - The group polls every shard for its counters and records completion when every shard's
+ *   quiet interval covers a common instant (src/crawl/coordination.ts).
+ *
+ * What a fetch finds is pure work (src/crawl/fetch_work.ts), by URL text or by ids. This is the
+ * one-loop engine: everything on one thread, with one event per link or batched events. It is
+ * the reference for the windowed engine (src/crawl/windowed.ts), which runs the same protocol
+ * on several threads and carries the crawl at full scale (ADR-0008).
  */
 import { hashPrefix, hashSlot } from "../corpus/hash.ts";
-import { respond } from "../corpus/server.ts";
 import type { Corpus } from "../corpus/types/assets.ts";
 import { EventQueue } from "../sim/event_queue.ts";
 import { CHURN_CODE, createFleet, DAY, SECOND, startChurn } from "../sim/fleet.ts";
-import { MessagePool, networkDelay } from "../sim/network.ts";
+import { MessagePool, networkDelay, totalDelay } from "../sim/network.ts";
 import { createStream } from "../sim/random.ts";
 import type { QueuedEvent } from "../sim/types/event_queue.ts";
 import type { FleetConfig } from "../sim/types/fleet.ts";
-import { DEFAULT_RULES, judgeLink, judgeResponse } from "./canonical.ts";
+import { DEFAULT_RULES } from "./canonical.ts";
 import { allQuiet, complete, createGroup, grant, hasMajority, noteReport } from "./coordination.ts";
+import { createContext, fetchGroup, OUTCOMES, requestFor, SKIP_REASONS } from "./fetch_work.ts";
 import {
+  countRun,
+  createDelivery,
   createFrontier,
+  deliverLinks,
+  deliverRun,
   finish,
   keyOf,
   lease,
-  markFetched,
   offer,
+  QUEUE_DEPTHS,
   requeue,
   shardOf,
   urlOf,
 } from "./frontier.ts";
-import type { Verdict } from "./types/canonical.ts";
-import type { Batch, CrawlConfig, CrawlEvent, CrawlStats } from "./types/crawl.ts";
+import { ASSET_CODE, codeOf, keyFrom, numberOf } from "./keys.ts";
+import type { Batch, CrawlConfig, CrawlEvent, CrawlStats, TimerLane } from "./types/crawl.ts";
+import type { BatchUrls, BatchWork, FetchResult } from "./types/fetch_work.ts";
+import type { LeasedKeys } from "./types/frontier.ts";
 
 /** The queue's numeric code for each crawl event, after churn's two. */
 const KIND: Record<CrawlEvent, number> = {
@@ -58,6 +69,9 @@ const KIND: Record<CrawlEvent, number> = {
   report: 17,
 };
 
+/** The event queue's lanes, one for each timer of fixed length. */
+const LANE: Record<TimerLane, number> = { expire: 0, park: 1 };
+
 const OWNER_SALT = 0x6f776e72;
 
 /** The crawl ADRs' defaults at the target scale; each one is unvalidated against a real fleet. */
@@ -72,12 +86,27 @@ export const DEFAULT_CRAWL: CrawlConfig = {
   retryDelay: SECOND,
   parkTimeout: 30 * SECOND,
   eventMode: "batched",
+  work: "ids",
+  sampleShare: 0.01,
   churn: true,
   timeLimit: DAY,
+  wallLimit: Infinity,
+  memoryLimit: Infinity,
+  profile: false,
   rules: DEFAULT_RULES,
 };
 
-/** Run a crawl of `corpus` on a fleet, from the seed URL to the completion signal or the time limit. */
+/** Events between checks of the wall clock, and between checks of resident memory. */
+const CLOCK_EVERY = 1 << 10;
+const MEMORY_EVERY = 1 << 16;
+
+/** The most shards a crawl takes: a fetch result holds a shard in 16 bits. */
+const MAX_SHARDS = 1 << 16;
+
+/**
+ * Run a crawl of `corpus` on a fleet, from the seed URL to the completion signal, the time limit
+ * or a limit of the machine.
+ */
 export function runCrawl(
   corpus: Corpus,
   fleetConfig: FleetConfig,
@@ -87,15 +116,70 @@ export function runCrawl(
   const n = fleetConfig.nodeCount;
   const shardCount = config.shards;
   const { rules } = config;
-  const assets = corpus.layout.assetCount;
   const fleet = createFleet(fleetConfig);
   const online = fleet.online;
-  const queue = new EventQueue(n);
+  // Two lanes beside the heap, for the two timers of fixed length: a batch's lease and a parked
+  // worker's wait. A million of them wait at any moment of a full-scale crawl.
+  const queue = new EventQueue(n, 2);
   const churn = config.churn ? startChurn(fleet, fleetConfig, queue) : undefined;
   const network = createStream(fleetConfig.seed, "network");
   const frontier = createFrontier(corpus, shardCount);
   const group = createGroup(fleetConfig.seed, config.groupSize, n, shardCount);
   const pool = new MessagePool();
+
+  // The fetch work. By text, a URL of no known shape keeps its text in the frontier's table. By
+  // ids, a batched fetch also looks at the frontier's seen bits and sends a link to a URL
+  // already seen as its shard alone (src/crawl/fetch_work.ts).
+  if (shardCount > MAX_SHARDS) throw new Error(`crawl: at most ${MAX_SHARDS} shards`);
+  if (rules.depthLimit >= QUEUE_DEPTHS - 1) {
+    throw new Error(`crawl: a depth limit below ${QUEUE_DEPTHS - 1}`);
+  }
+  const ctx = createContext(
+    corpus,
+    rules,
+    config.work,
+    config.sampleShare,
+    config.work === "text"
+      ? {
+        keyOf: (url) => keyOf(frontier, url),
+        urlOf: (number, code) => urlOf(frontier, number, code),
+      }
+      : { seen: frontier.seen, shards: shardCount },
+  );
+  /** Fetch a batch's URLs here and now; `markSeen` as `fetchGroup` takes it. */
+  const fetch = (urls: BatchUrls, markSeen: boolean): FetchResult => {
+    const result = fetchGroup(ctx, requestFor(urls), markSeen);
+    stats.sampled += result.sampled;
+    stats.mismatches += result.mismatches;
+    return result;
+  };
+  /** One URL as a batch, reused, for a fetch made at once. */
+  const single: BatchUrls = {
+    count: 1,
+    numbers: new Uint32Array(1),
+    codes: new Uint8Array(1),
+    depths: new Uint8Array(1),
+  };
+  /**
+   * Arrays for a batch's URLs, with room for a full batch. A batch takes a set when a shard
+   * leases it out and gives the set back when the loop forgets the batch, so the crawl allocates
+   * as many sets as it ever has batches alive at once.
+   */
+  const spareUrls: LeasedKeys[] = [];
+  const takeUrls = (): LeasedKeys =>
+    spareUrls.pop() ?? {
+      numbers: new Uint32Array(config.batchSize),
+      codes: new Uint8Array(config.batchSize),
+      depths: new Uint8Array(config.batchSize),
+    };
+  /** With `profile` on: wall milliseconds by event code. */
+  const kindMillis = new Float64Array(KIND.report + 1);
+  const outcomeCounts = new Float64Array(OUTCOMES.length);
+  const skipCounts = new Float64Array(SKIP_REASONS.length);
+  /** The record of link deliveries, and one link's key for a delivery of a single link. */
+  const delivery = createDelivery(shardCount);
+  const oneNumber = new Uint32Array(1);
+  const oneCode = new Uint8Array(1);
 
   // Each shard's ownership: its owner node, whether that owner is active, whether an election is
   // under way, when it went inactive, and the idle workers its owner remembers.
@@ -152,6 +236,14 @@ export function runCrawl(
     snapshots: 0,
     pendingPeak: 0,
     memoryBytes: 0,
+    bytesFetched: 0,
+    linksSeenAhead: 0,
+    sampled: 0,
+    mismatches: 0,
+    resultWaits: 0,
+    peakRss: 0,
+    stoppedBy: undefined,
+    loopSeconds: {},
     seconds: 0,
   };
 
@@ -178,48 +270,60 @@ export function runCrawl(
     waiting[shard].length = 0;
   };
 
+  /** Drop a batch that nothing will ask for again, and its fetch result with it. */
+  const forget = (id: number): void => {
+    const batch = batches.get(id);
+    if (batch === undefined) return;
+    batches.delete(id);
+    spareUrls.push({ numbers: batch.numbers, codes: batch.codes, depths: batch.depths });
+  };
+
   /** Lease a batch to a worker, or park the worker when the shard has nothing pending. */
   const handOut = (shard: number, worker: number): void => {
-    if (frontier.shards[shard].pendingCount === 0) {
+    if (frontier.pending[shard] === 0) {
       if (parked[worker] === 0) {
         parked[worker] = 1;
         waiting[shard].push(worker);
       }
       parkUntil[worker] = now + config.parkTimeout;
-      push(config.parkTimeout, "park", worker);
+      queue.pushInOrder(LANE.park, now + config.parkTimeout, KIND.park, worker);
       return;
     }
+    const urls = takeUrls();
     const batch: Batch = {
+      count: lease(frontier, shard, config.batchSize, urls),
+      numbers: urls.numbers,
+      codes: urls.codes,
+      depths: urls.depths,
       id: nextBatch++,
       shard,
       worker,
-      keys: [],
-      depths: [],
       next: 0,
       fetchedAll: false,
       outstanding: 0,
       doneSent: false,
       expired: false,
       abandoned: false,
-      linkKeys: [],
-      linkDepths: [],
+      work: undefined,
+      bytes: 0,
+      linksLeft: 0,
+      undelivered: undefined,
       fetchStart: 0,
       fetchEnd: 0,
     };
-    lease(frontier, shard, config.batchSize, batch.keys, batch.depths);
     batches.set(batch.id, batch);
     leasedTo[worker] = batch.id;
     parked[worker] = 0;
     stats.batches++;
     stats.messages++;
     push(delay(), "batch", batch.id);
-    push(config.batchLease, "expire", batch.id);
+    queue.pushInOrder(LANE.expire, now + config.batchLease, KIND.expire, batch.id);
   };
 
   /** Give pending URLs to parked workers. */
   const wake = (shard: number): void => {
     const list = waiting[shard];
-    while (frontier.shards[shard].pendingCount > 0 && list.length > 0) {
+    while (frontier.pending[shard] > 0 && list.length > 0) {
       const worker = list.pop()!;
       if (parked[worker] === 0) continue;
       parked[worker] = 0;
@@ -239,9 +343,12 @@ export function runCrawl(
     }
     batch.expired = true;
     stats.batchesExpired++;
-    batch.keys.forEach((key, i) => requeue(frontier, batch.shard, key, batch.depths[i]));
+    // A loop over the batch's URLs: its arrays have room for a full batch, so `count` bounds it.
+    for (let i = 0; i < batch.count; i++) {
+      requeue(frontier, batch.shard, batch.numbers[i], batch.codes[i], batch.depths[i]);
+    }
     if (leasedTo[batch.worker] === id) leasedTo[batch.worker] = -1;
-    if (batch.abandoned) batches.delete(id);
+    if (batch.abandoned) forget(id);
     wake(batch.shard);
   };
 
@@ -273,13 +380,14 @@ export function runCrawl(
     if (batch === undefined) return;
     const worker = batch.worker;
     if (batch.expired || online[worker] === 0 || holding[worker] !== -1) {
-      if (batch.expired) batches.delete(id);
+      if (batch.expired) forget(id);
       return;
     }
     holding[worker] = id;
+    // A fetch is a request and a response, two delays; a whole batch's fetches take one draw.
     const wait = config.eventMode === "perLink"
       ? fetchDelay()
-      : batch.keys.reduce((sum) => sum + fetchDelay(), 0);
+      : totalDelay(network, 2 * batch.count);
     batch.fetchStart = now;
     batch.fetchEnd = now + wait;
     push(wait, "fetched", id);
@@ -293,48 +401,55 @@ export function runCrawl(
   const countFetchesSoFar = (batch: Batch): void => {
     if (config.eventMode === "perLink" || batch.fetchedAll || batch.fetchEnd === 0) return;
     const share = (now - batch.fetchStart) / (batch.fetchEnd - batch.fetchStart);
-    batch.keys.slice(0, Math.floor(share * batch.keys.length)).forEach((key) => {
-      stats.fetches++;
-      if (markFetched(frontier, key)) stats.duplicateFetches++;
-    });
+    stats.fetches += Math.floor(share * batch.count);
   };
 
-  /** The worker sends a followed link toward the shard that owns it. */
-  const emit = (batch: Batch, verdict: Verdict, depth: number): void => {
-    if (!verdict.follow) {
-      stats.skips[verdict.reason]++;
-      return;
+  /**
+   * A worker has fetched `urls` URLs of a batch, and the totals of batch `b` of `result` say what
+   * they found: count the fetches and their outcomes, and keep the bytes for when the batch is
+   * done. Returns how many links the worker follows from URLs `first` to `end` of the result.
+   */
+  const countFetches = (
+    batch: Batch,
+    urls: number,
+    result: FetchResult,
+    b: number,
+    first: number,
+    end: number,
+  ): number => {
+    stats.fetches += urls;
+    // Loops: a few counters a batch, on the path every fetch takes.
+    for (let outcome = 0; outcome < outcomeCounts.length; outcome++) {
+      outcomeCounts[outcome] += result.outcomes[outcomeCounts.length * b + outcome];
     }
-    const key = keyOf(frontier, verdict.url);
-    stats.linksSent++;
-    if (config.eventMode === "perLink") {
-      batch.outstanding++;
-      push(delay(), "link", pool.put(key, depth, batch.id));
-    } else {
-      batch.linkKeys.push(key);
-      batch.linkDepths.push(depth);
+    for (let reason = 0; reason < skipCounts.length; reason++) {
+      skipCounts[reason] += result.skips[skipCounts.length * b + reason];
     }
+    stats.storedOther += result.storedOther[b];
+    stats.linksFound += result.linksFound[b];
+    if (result.deepestAsset[b] > stats.deepestAsset) stats.deepestAsset = result.deepestAsset[b];
+    batch.bytes += result.bytes[b];
+    const seenAhead = result.seenEnd[end - 1] - (first === 0 ? 0 : result.seenEnd[first - 1]);
+    const followed = seenAhead + result.linkEnd[end - 1] -
+      (first === 0 ? 0 : result.linkEnd[first - 1]);
+    stats.linksSeenAhead += seenAhead;
+    stats.linksSent += followed;
+    return followed;
   };
 
-  /** The worker fetches one URL of its batch, judges the response and sends on its links. */
+  /** `perLink` mode: the worker fetches one URL of its batch and sends each link on its way. */
   const fetchOne = (batch: Batch, i: number): void => {
-    const key = batch.keys[i];
-    const depth = batch.depths[i];
-    const url = urlOf(frontier, key);
-    stats.fetches++;
-    if (markFetched(frontier, key)) stats.duplicateFetches++;
-    const response = respond(corpus, url);
-    const judgment = judgeResponse(response, url, depth, rules);
-    stats.outcomes[judgment.outcome]++;
-    if (judgment.outcome === "stored") {
-      if (response.assetId === undefined) stats.storedOther++;
-      else stats.deepestAsset = Math.max(stats.deepestAsset, depth);
-      stats.linksFound += response.links.length;
-      response.links.forEach((link) =>
-        emit(batch, judgeLink(link.href, url, depth + 1, rules), depth + 1)
-      );
-    } else if (judgment.next !== undefined) {
-      emit(batch, judgment.next, depth + 1);
+    single.numbers[0] = batch.numbers[i];
+    single.codes[0] = batch.codes[i];
+    single.depths[0] = batch.depths[i];
+    // Each link travels on its own, so none may count as seen ahead of its arrival.
+    const result = fetch(single, false);
+    const followed = countFetches(batch, 1, result, 0, 0, 1);
+    batch.outstanding += followed;
+    // A loop: one event per link, each with its own delay.
+    for (let l = 0; l < followed; l++) {
+      const key = keyFrom(result.linkNumber[l], result.linkCode[l]);
+      push(delay(), "link", pool.put(key, batch.depths[i] + 1, batch.id));
     }
   };
 
@@ -352,24 +467,43 @@ export function runCrawl(
     if (batch === undefined || batch.abandoned) return;
     if (config.eventMode === "perLink") {
       fetchOne(batch, batch.next++);
-      if (batch.next < batch.keys.length) {
+      if (batch.next < batch.count) {
         push(fetchDelay(), "fetched", id);
         return;
       }
     } else {
-      batch.keys.forEach((_, i) => fetchOne(batch, i));
+      // The whole batch's fetches end here, in one event.
+      const taken: BatchWork = { result: fetch(batch, true), batch: 0, first: 0 };
+      batch.work = taken;
+      const { result, first } = taken;
+      batch.linksLeft = countFetches(
+        batch,
+        batch.count,
+        result,
+        taken.batch,
+        first,
+        first + batch.count,
+      );
     }
     batch.fetchedAll = true;
-    if (batch.linkKeys.length > 0) push(delay(), "links", id);
+    if (batch.linksLeft > 0) push(delay(), "links", id);
     else maybeDone(batch);
   };
 
-  /** A link reaches its shard: new URLs join the pending queue. Returns whether it was new. */
-  const deliver = (key: number, depth: number): boolean => {
-    stats.messages += 2;
-    const fresh = offer(frontier, key, depth);
-    if (fresh) stats.linksNew++;
-    return fresh;
+  /**
+   * Links have just reached their shards (`deliverRun`): count them, with an acknowledgment
+   * each, and give the shards that got new URLs a chance to hand them out.
+   */
+  const settle = (): void => {
+    stats.messages += 2 * delivery.delivered;
+    stats.linksNew += delivery.fresh;
+    delivery.delivered = 0;
+    delivery.fresh = 0;
+    delivery.touched.forEach((shard) => {
+      delivery.isTouched[shard] = 0;
+      wake(shard);
+    });
+    delivery.touched.length = 0;
   };
 
   /** `perLink` mode: one link arrives. A shard with no owner loses it, and the worker sends again. */
@@ -377,7 +511,9 @@ export function runCrawl(
     const key = pool.a(slot);
     const depth = pool.b(slot);
     const id = pool.c(slot);
-    const shard = shardOf(frontier, key);
+    const number = numberOf(key);
+    const code = codeOf(key);
+    const shard = shardOf(frontier, number, code);
     if (active[shard] === 0) {
       const batch = batches.get(id);
       if (batch !== undefined && !batch.abandoned) {
@@ -389,7 +525,10 @@ export function runCrawl(
       return;
     }
     pool.release(slot);
-    if (deliver(key, depth)) wake(shard);
+    oneNumber[0] = number;
+    oneCode[0] = code;
+    deliverRun(frontier, oneNumber, oneCode, 0, 1, depth, active, delivery);
+    settle();
     push(delay(), "ack", id);
   };
 
@@ -405,22 +544,47 @@ export function runCrawl(
   const links = (id: number): void => {
     const batch = batches.get(id);
     if (batch === undefined || batch.abandoned) return;
-    const touched = new Set<number>();
-    let kept = 0;
-    batch.linkKeys.forEach((key, i) => {
-      const shard = shardOf(frontier, key);
-      if (active[shard] === 1) {
-        if (deliver(key, batch.linkDepths[i])) touched.add(shard);
-      } else {
-        stats.linkResends++;
-        batch.linkKeys[kept] = key;
-        batch.linkDepths[kept++] = batch.linkDepths[i];
+    // Links for a shard with no owner collect here, for the next try.
+    const kept: number[] = [];
+    delivery.kept = kept;
+    if (batch.undelivered === undefined) {
+      // Each URL's links arrive one link depth below the URL: first the links to deliver, then
+      // the links to URLs their fetch found already seen.
+      const { result, first } = batch.work!;
+      const { count, depths } = batch;
+      deliverLinks(
+        frontier,
+        result.linkNumber,
+        result.linkCode,
+        result.linkEnd,
+        first,
+        count,
+        depths,
+        active,
+        delivery,
+      );
+      countRun(
+        frontier,
+        result.seenShard,
+        first === 0 ? 0 : result.seenEnd[first - 1],
+        result.seenEnd[first + count - 1],
+        active,
+        delivery,
+      );
+    } else {
+      // A loop over the links kept by an earlier try: rare, so one link at a time.
+      const waiting = batch.undelivered;
+      for (let l = 0; l < waiting.length; l += 3) {
+        oneNumber[0] = waiting[l];
+        oneCode[0] = waiting[l + 1];
+        deliverRun(frontier, oneNumber, oneCode, 0, 1, waiting[l + 2], active, delivery);
       }
-    });
-    batch.linkKeys.length = kept;
-    batch.linkDepths.length = kept;
-    touched.forEach(wake);
-    if (kept > 0) push(config.retryDelay + delay(), "links", id);
+    }
+    stats.linkResends += kept.length / 3;
+    batch.undelivered = kept;
+    batch.linksLeft = kept.length / 3;
+    settle();
+    if (kept.length > 0) push(config.retryDelay + delay(), "links", id);
     else push(delay(), "acks", id);
   };
 
@@ -441,13 +605,16 @@ export function runCrawl(
       return;
     }
     stats.messages++;
-    if (batch.outstanding > 0 || batch.linkKeys.length > 0) stats.unackedAtDone++;
-    batches.delete(id);
+    if (batch.outstanding > 0 || batch.linksLeft > 0) stats.unackedAtDone++;
+    forget(id);
     if (!batch.expired) {
-      batch.keys.forEach((key) => {
-        finish(frontier, shard, key);
-        if (key < assets) stats.assetsDone++;
-      });
+      finish(frontier, shard, batch.count);
+      // A loop over the batch's URLs, as in `expire`.
+      for (let i = 0; i < batch.count; i++) {
+        if (batch.codes[i] === ASSET_CODE) stats.assetsDone++;
+      }
+      // Each URL is done once, so its bytes count once, however often workers fetched it.
+      stats.bytesFetched += batch.bytes;
       if (leasedTo[worker] === id) leasedTo[worker] = -1;
     }
     if (holding[worker] === id) {
@@ -514,10 +681,9 @@ export function runCrawl(
   /** A shard's owner answers a poll with its counters as they stand. */
   const poll = (shard: number): void => {
     if (active[shard] === 0) return;
-    const state = frontier.shards[shard];
-    reportBusy[shard] = state.pendingCount + state.leasedCount;
-    reportReceived[shard] = state.received;
-    reportDone[shard] = state.done;
+    reportBusy[shard] = frontier.pending[shard] + frontier.leased[shard];
+    reportReceived[shard] = frontier.received[shard];
+    reportDone[shard] = frontier.done[shard];
     reportSnapshot[shard] = polled[shard];
     push(delay(), "report", shard);
   };
@@ -537,7 +703,9 @@ export function runCrawl(
       if (batch !== undefined) {
         countFetchesSoFar(batch);
         batch.abandoned = true;
-        if (batch.expired) batches.delete(id);
+        // Nothing reads an abandoned batch's fetch result again.
+        batch.work = undefined;
+        if (batch.expired) forget(id);
       }
       holding[node] = -1;
     }
@@ -588,19 +756,29 @@ export function runCrawl(
     active[shard] = 1;
     grant(group, shard);
   }
-  offer(frontier, 0, 0);
+  offer(frontier, 0, ASSET_CODE, 0);
   for (let node = 0; node < n; node++) {
     if (online[node] === 1) push(delay(), "request", node);
   }
   push(config.snapshotEvery, "tick", 0);
 
+  /** Stop the run if it has passed a limit of the machine. */
+  const checkLimits = (): void => {
+    if ((performance.now() - started) / 1000 > config.wallLimit) stats.stoppedBy = "wallLimit";
+    if (stats.events % MEMORY_EVERY !== 0) return;
+    stats.peakRss = Math.max(stats.peakRss, Deno.memoryUsage().rss);
+    if (stats.peakRss > config.memoryLimit) stats.stoppedBy = "memoryLimit";
+  };
+
   // The simulation's hot path stays a loop: each step depends on the last.
   const event: QueuedEvent = { time: 0, kind: 0, node: 0 };
   while (
-    group.completedAt === undefined && queue.popInto(event) && event.time <= config.timeLimit
+    group.completedAt === undefined && stats.stoppedBy === undefined && queue.popInto(event) &&
+    event.time <= config.timeLimit
   ) {
     now = event.time;
     stats.events++;
+    const from = config.profile ? performance.now() : 0;
     if (event.kind === CHURN_CODE.goOffline) {
       churn!.apply(event);
       wentOffline(event.node);
@@ -610,19 +788,42 @@ export function runCrawl(
     } else {
       handlers[event.kind](event.node);
     }
+    if (config.profile) kindMillis[event.kind] += performance.now() - from;
+    if (stats.events % CLOCK_EVERY === 0) checkLimits();
   }
 
+  if (config.profile) {
+    const named: [CrawlEvent | "churn", number][] = [
+      ["churn", kindMillis[CHURN_CODE.goOffline] + kindMillis[CHURN_CODE.goOnline]],
+      ...(Object.keys(KIND) as CrawlEvent[]).map((kind): [CrawlEvent, number] => [
+        kind,
+        kindMillis[KIND[kind]],
+      ]),
+    ];
+    stats.loopSeconds = Object.fromEntries(named.map(([kind, ms]) => [kind, ms / 1000]));
+  }
+  OUTCOMES.forEach((outcome, code) => (stats.outcomes[outcome] = outcomeCounts[code]));
+  SKIP_REASONS.forEach((reason, code) => (stats.skips[reason] = skipCounts[code]));
   stats.completedAt = group.completedAt;
-  stats.unfinished = frontier.shards.reduce((sum, s) => sum + s.pendingCount + s.leasedCount, 0);
-  stats.linksReceived = frontier.shards.reduce((sum, s) => sum + s.received, 0);
+  const total = (perShard: Float64Array): number => perShard.reduce((sum, value) => sum + value, 0);
+  stats.unfinished = total(frontier.pending) + total(frontier.leased);
+  // A URL is done once, so every fetch beyond one per URL done is a duplicate, apart from the
+  // fetches of batches whose workers still hold them.
+  const done = total(frontier.done);
+  const inHand = batches.values()
+    .filter((batch) => !batch.abandoned && !batch.expired)
+    .reduce((sum, batch) => sum + (batch.fetchedAll ? batch.count : batch.next), 0);
+  stats.duplicateFetches = stats.fetches - done - inHand;
+  stats.linksReceived = total(frontier.received);
   stats.shardStall += active.reduce(
     (sum, up, shard) => sum + (up === 1 ? 0 : now - inactiveSince[shard]),
     0,
   );
-  stats.otherUrls = frontier.otherUrls.length;
+  stats.otherUrls = frontier.others.size;
   stats.pendingPeak = frontier.pendingPeak;
   const memory = Deno.memoryUsage();
   stats.memoryBytes = memory.heapUsed + memory.external;
+  stats.peakRss = Math.max(stats.peakRss, memory.rss);
   stats.seconds = (performance.now() - started) / 1000;
   return stats;
 }

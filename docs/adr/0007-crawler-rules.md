@@ -116,7 +116,11 @@ The crawler skips a link before any fetch, and counts the reason, when the link 
   4 and comes up short. In the spike's runs the deepest asset sat at depth 7 to 14 on a corpus
   about six levels deep ([ADR-0005](0005-frontier-and-seen-set.md#context)); the target-scale
   corpus is two levels deeper. A limit of 32 leaves at least twice the deepest asset seen, and
-  every run reports its deepest asset so the headroom shows.
+  every run reports its deepest asset so the headroom shows. The runs of
+  [ADR-0008](0008-crawl-at-full-scale.md) since: depth 12 at 10^9 assets under default churn, and
+  depth 16 once, at 10^6 assets on the full fleet under harsh churn, where late links let longer
+  paths arrive first. That is half the limit, the point this ADR set for a second look; no run
+  lost an asset.
 - **A loose limit costs little here.** The corpus's trap is a calendar, whose links merge (many
   paths lead to the same month), so it grows slowly with depth: every run stored about 700 trap
   pages at a limit of 32, whatever the corpus's size.
