@@ -221,8 +221,8 @@ ADR-0008 and the crawl that runs 10^9 assets inside two hard limits, 10 minutes 
 - [x] Check by hand: ADR-0008 reads as a defensible answer, the `--allow-read=src` grant on
       `crawl`, the full-scale tables, the 5 ms floor in ADR-0002, the limit on every run, and the
       deepest asset at half the depth limit (ADR-0007), which stays at 32.
-- [ ] On request: commit on `007-crawl-at-full-scale`, fast-forward `main`, push both.
-- [ ] Check by hand after the push: the ADRs and the design doc on GitHub.
+- [x] On request: commit on `007-crawl-at-full-scale`, fast-forward `main`, push both.
+- [x] Check by hand after the push: the ADRs and the design doc on GitHub.
 
 ## Decisions
 

@@ -12,8 +12,9 @@ description: "ADR-0008 and the crawl that runs 10^9 assets inside two hard limit
 
 ## Status
 
-**Built, lint passing, checked by hand, not yet committed.** On the branch
-`007-crawl-at-full-scale` (from `main` at `e74e00d`).
+**Built, lint passing, checked by hand, committed and pushed** to the public GitHub repo, on the
+branch `007-crawl-at-full-scale` (from `main` at `e74e00d`) and on `main`, which fast-forwards to
+it.
 
 | Piece | State |
 | --- | --- |
@@ -210,11 +211,12 @@ Checked by hand (2026-12-07); the review asked for no change:
 4. The limit of 10 minutes and 16 GB on every run, as written in
    [working-together.md](../rules/working-together.md) and `CLAUDE.md`.
 5. The deepest asset at depth 16, half the limit (ADR-0007): the limit stays at 32.
+6. After the push, ADR-0008, the changed ADRs, the design doc and the README read well on GitHub.
 
 One more `deno task measure:crawl` on the final build (about 5 minutes, under 3 GB) was on offer
 and has not run, so the second item under "Not validated here" stands.
 
-Still to check by hand: after the push, ADR-0008 and the changed ADRs and design doc on GitHub.
+Still to check by hand: nothing for this deliverable.
 
 ## Follow-ups
 
