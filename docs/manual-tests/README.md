@@ -41,4 +41,8 @@ it again after fixes. When a change alters what a test does or checks:
 
 ## Index
 
-None yet. The first manual test arrives with the first simulation run.
+The manual tests, each with what it shows:
+
+| Test | Shows |
+| --- | --- |
+| [Run and compare](run-and-compare.md) | a run from a preset, a config file and overrides; its folder and report; a comparison of two runs; bad input refused before anything runs |

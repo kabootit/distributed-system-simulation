@@ -333,7 +333,11 @@ the default:
 | Run | `sliceShare` (share of nodes and shards run message by message) | 0.01 (ADR-0004) |
 
 - One Zod schema defines the run configuration: names, units, defaults, and allowed ranges. A value
-  out of range fails before the run starts, with the variable named.
+  out of range fails before the run starts, with the variable named. Built
+  ([ADR-0009](../adr/0009-run-configuration-and-reports.md)) for every variable above that built
+  code reads; the variables of parts not built yet (`replicationFactor`, `chunkSize`,
+  `smallObjectPackSize`, `serveDuration`, `corruptionRate`, `fidelity`) join with their ADRs.
+  Sweeps and comparison charts are still to come.
 - Ways to set them: a JSON config file, named presets (for example `target`, `quick`,
   `harsh-churn`), and command-line overrides (`--set offlineFraction=0.2`). A sweep runs one or more
   variables over a list of values, one run per combination.

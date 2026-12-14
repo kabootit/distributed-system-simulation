@@ -17,6 +17,7 @@ import {
   LOOP_THREADS,
   profileTable,
   runFullScale,
+  targetSetup,
 } from "../crawl/full_scale.ts";
 import { crawlTable, effortTable } from "../crawl/scenarios.ts";
 import { runTask } from "../shared/task.ts";
@@ -60,7 +61,7 @@ await runTask(async () => {
       } GB.\n`,
   );
 
-  const result = await runFullScale(assets, threads, fetchThreads, profile);
+  const result = await runFullScale(targetSetup(assets, threads, fetchThreads), profile);
   const { run } = result;
   if (run.stats.stoppedBy !== undefined) {
     console.log(`**Stopped: the crawl passed its ${run.stats.stoppedBy}.**\n`);

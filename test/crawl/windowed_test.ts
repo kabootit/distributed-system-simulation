@@ -10,9 +10,13 @@ import type { FleetConfig } from "../../src/sim/types/fleet.ts";
 
 const corpus = createCorpus({ ...DEFAULT_CORPUS, assetCount: 20_000 });
 
-/** A small fleet: 200 nodes on 4 shards, fetching by ids. */
+/**
+ * A small fleet: 200 nodes on 4 shards, fetching by ids. Each crawl here takes well under a
+ * second; the wall limit of 20 s is there so that threads stuck on each other fail a test
+ * instead of hanging it.
+ */
 const FLEET: FleetConfig = { ...DEFAULT_FLEET, nodeCount: 200 };
-const CALM: CrawlConfig = { ...DEFAULT_CRAWL, shards: 4, churn: false };
+const CALM: CrawlConfig = { ...DEFAULT_CRAWL, shards: 4, churn: false, wallLimit: 20 };
 
 /** Harsh churn: nodes offline 1 minute on average and online 9, so owners and workers drop often. */
 const HARSH: FleetConfig = { ...FLEET, offlineDuration: 60 * SECOND };

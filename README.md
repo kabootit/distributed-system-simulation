@@ -61,7 +61,12 @@ Install Deno 2.9.8 or later ([requirements](docs/requirements.md)), then, from t
 ```sh
 deno task doctor   # check the requirements
 deno task lint     # format check, lint, type-check, tests, docs and security checks
+deno task run      # a quick run: a million assets in a few seconds, with its report in runs/
 ```
+
+`deno task run --set offlineFraction=0.2` changes a parameter, `deno task compare` sets two runs
+side by side, and `deno task run --preset=target` runs the full scale, in about 7.5 minutes and
+14 GB.
 
 Documentation starts at [docs/README.md](docs/README.md).
 
@@ -76,6 +81,7 @@ holds the rules.
 
 - The conventions, rules, skills and linters come from an LLM project template, which in turn adapts
   the [Tranquil projects'](https://github.com/tranquillabs) development rules.
+- [Zod](https://github.com/colinhacks/zod) (MIT) checks the run configuration and the results.
 
 ## License
 

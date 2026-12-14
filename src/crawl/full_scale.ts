@@ -11,7 +11,13 @@ import { DEFAULT_FLEET, SECOND } from "../sim/fleet.ts";
 import { DEFAULT_CRAWL } from "./crawl.ts";
 import type { CrawlConfig, CrawlStats } from "./types/crawl.ts";
 import { runWindowed } from "./windowed.ts";
-import type { BytesCheck, CrawlEstimate, CrawlLimits, FullScaleRun } from "./types/full_scale.ts";
+import type {
+  BytesCheck,
+  CrawlEstimate,
+  CrawlLimits,
+  CrawlSetup,
+  FullScaleRun,
+} from "./types/full_scale.ts";
 import type { Scenario } from "./types/scenarios.ts";
 
 /** The crawl's hard limits: 10 minutes of wall time and 16 GB of resident memory. */
@@ -20,8 +26,8 @@ export const LIMITS: CrawlLimits = { wallSeconds: 600, memoryBytes: 16e9 };
 const TWO_32 = 2 ** 32;
 
 /** Assets sampled for the bytes estimate, and how far the crawl's bytes may sit from it. */
-const BYTES_SAMPLE = 2_000_000;
-const BYTES_TOLERANCE = 5;
+export const BYTES_SAMPLE = 2_000_000;
+export const BYTES_TOLERANCE = 5;
 
 /**
  * The rates the recorded runs measured on 3 loop and 5 fetch threads (ADR-0008: 431 to 444 s and
@@ -45,19 +51,34 @@ export function estimate(assets: number): CrawlEstimate {
   };
 }
 
-/** The full-scale scenario for a corpus of `assets` assets, on `threads` loop threads. */
-export function fullScale(assets: number, threads: number, fetchThreads: number): Scenario {
+/**
+ * The target's crawl for a corpus of `assets` assets: every default, on `threads` loop threads
+ * and `fetchThreads` fetch threads.
+ */
+export function targetSetup(assets: number, threads: number, fetchThreads: number): CrawlSetup {
   return {
     name: `full fleet, default churn, ${threads} loop and ${fetchThreads} fetch threads`,
-    assets,
-    nodes: DEFAULT_FLEET.nodeCount,
-    shards: DEFAULT_CRAWL.shards,
+    corpus: { ...DEFAULT_CORPUS, assetCount: assets },
+    fleet: DEFAULT_FLEET,
+    crawl: DEFAULT_CRAWL,
+    threads,
+    fetchThreads,
+  };
+}
+
+/** A setup as the scenario the crawl's tables describe. */
+function scenarioOf(setup: CrawlSetup): Scenario {
+  return {
+    name: setup.name,
+    assets: setup.corpus.assetCount,
+    nodes: setup.fleet.nodeCount,
+    shards: setup.crawl.shards,
     eventMode: "batched",
     churn: "default",
     work: "ids",
     engine: "windowed",
-    threads,
-    fetchThreads,
+    threads: setup.threads,
+    fetchThreads: setup.fetchThreads,
     mirrors: undefined,
   };
 }
@@ -90,23 +111,21 @@ export function checkBytes(corpus: Corpus, fetched: number, samples = BYTES_SAMP
   };
 }
 
-/** Run the full-scale crawl of `assets` assets inside the limits. */
+/** Run a crawl on the windowed engine inside the limits, with the checks that validate it. */
 export async function runFullScale(
-  assets: number,
-  threads: number,
-  fetchThreads: number,
+  setup: CrawlSetup,
   profile: boolean,
   limits: CrawlLimits = LIMITS,
 ): Promise<FullScaleRun> {
-  const scenario = fullScale(assets, threads, fetchThreads);
-  const corpus = createCorpus({ ...DEFAULT_CORPUS, assetCount: assets });
+  const scenario = scenarioOf(setup);
+  const corpus = createCorpus(setup.corpus);
   const config: CrawlConfig = {
-    ...DEFAULT_CRAWL,
+    ...setup.crawl,
     wallLimit: limits.wallSeconds,
     memoryLimit: limits.memoryBytes,
     profile,
   };
-  const stats = await runWindowed(corpus, DEFAULT_FLEET, config, threads, fetchThreads);
+  const stats = await runWindowed(corpus, setup.fleet, config, setup.threads, setup.fetchThreads);
   const pass = stats.completedAt !== undefined && stats.stoppedBy === undefined &&
     stats.assetsDone === stats.reachable && stats.unfinished === 0 &&
     stats.unackedAtDone === 0 && stats.mismatches === 0;

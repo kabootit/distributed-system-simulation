@@ -51,6 +51,7 @@ time; this table explains them. Terms join the table as the design introduces th
 | Merkle root | One hash that commits a whole tree of hashes: a file's chunks, or the whole mirror's manifest pages |
 | node | One simulated consumer device in the fleet: its free storage, whether it is online, and what it holds |
 | pack block | A stored object that holds many small files' bytes, so each tiny file does not pay a whole object's overhead |
+| preset | A named starting point for a run's configuration: `target` (every default), `quick` or `harsh-churn`; a config file and `--set` overrides go on top ([ADR-0009](adr/0009-run-configuration-and-reports.md#presets)) |
 | quiet interval | The time from one idle report of a frontier shard to a later one with the same counters, during which the shard received and finished nothing ([ADR-0006](adr/0006-coordination-and-completion.md#the-completion-signal)) |
 | renewal process | The churn model: each node alternates online and offline periods, each period drawn fresh from its distribution ([ADR-0002](adr/0002-simulation-model.md#churn-and-returning-nodes)) |
 | repair loop | The background process on every node that keeps k good copies of each object and scrubs for corruption |
@@ -107,7 +108,8 @@ Manual tests run by hand, step by step, each with its record of runs:
   [2026-11-30 Deliverable 4, the corpus generator](plans/2026-11-30-corpus-generator.md),
   [2026-12-07 Deliverable 5, full scale by proxy](plans/2026-12-07-full-scale-by-proxy.md),
   [2026-12-07 Deliverable 6, the crawl decisions](plans/2026-12-07-crawl-decisions.md),
-  [2026-12-07 Deliverable 7, the crawl at full scale](plans/2026-12-07-crawl-at-full-scale.md).
+  [2026-12-07 Deliverable 7, the crawl at full scale](plans/2026-12-07-crawl-at-full-scale.md),
+  [2026-12-07 Deliverable 8, run configuration](plans/2026-12-07-run-configuration.md).
 - Delivery notes, named `YYYY-MM-DD-<topic>.md` so they sort by time:
   [2026-11-30 Deliverable 1, project setup](notes/2026-11-30-project-setup.md),
   [2026-11-30 Deliverable 2, the design doc](notes/2026-11-30-design-doc.md),
@@ -115,4 +117,5 @@ Manual tests run by hand, step by step, each with its record of runs:
   [2026-11-30 Deliverable 4, the corpus generator](notes/2026-11-30-corpus-generator.md),
   [2026-12-07 Deliverable 5, full scale by proxy](notes/2026-12-07-full-scale-by-proxy.md),
   [2026-12-07 Deliverable 6, the crawl decisions](notes/2026-12-07-crawl-decisions.md),
-  [2026-12-07 Deliverable 7, the crawl at full scale](notes/2026-12-07-crawl-at-full-scale.md).
+  [2026-12-07 Deliverable 7, the crawl at full scale](notes/2026-12-07-crawl-at-full-scale.md),
+  [2026-12-07 Deliverable 8, run configuration](notes/2026-12-07-run-configuration.md).

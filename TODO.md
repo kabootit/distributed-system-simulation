@@ -224,6 +224,35 @@ ADR-0008 and the crawl that runs 10^9 assets inside two hard limits, 10 minutes 
 - [x] On request: commit on `007-crawl-at-full-scale`, fast-forward `main`, push both.
 - [x] Check by hand after the push: the ADRs and the design doc on GitHub.
 
+## Deliverable 8: run configuration, the run folder and compare
+
+ADR-0009, `deno task run` and `deno task compare`
+([deliverable plan](docs/plans/2026-12-07-run-configuration.md)). Sweeps and charts come later:
+
+- [x] Branch `008-run-configuration` from `main`.
+- [x] Plan in plan mode, approved, saved as `docs/plans/2026-12-07-run-configuration.md`.
+- [x] A deadline on the calling thread, so loop threads stuck at the barrier stop at the wall
+      limit; Deliverable 7's fault 12 turns a test red.
+- [x] Zod 4 (`jsr:@zod/zod@4`), with `deno.lock` committed and frozen, and its requirements row.
+- [x] One schema for the run variables that built code reads: names, units, ranges, defaults
+      from the code's constants.
+- [x] Presets (`target`, `quick`, `harsh-churn`), config files in `configs/`, `--set` overrides.
+- [x] `deno task run`: the estimate first, a refusal past the limits, and
+      `runs/<time>-<name>/` with `config.json`, `results.json` and `report.md`.
+- [x] Each metric with its goal, verdict, technique and validation; the task C metrics not built
+      yet shown as such; two closed forms beside their metrics.
+- [x] `deno task compare <run> <run> ...`.
+- [x] The runs: `quick`, `harsh-churn`, a compare, `measure:crawl` once on the final build (all
+      22 crawls and 16 checks, 4 min 43 s), and one `target` run with its full-scale report
+      (403.9 s, 13.93 GB, pass).
+- [x] ADR-0009; requirements, design doc, project plan, architecture, `CLAUDE.md`, README, Terms.
+- [x] The manual test `docs/manual-tests/run-and-compare.md`.
+- [x] `docs-review` and `security-audit` skills run, the fault pass done, findings fixed.
+- [x] Delivery note.
+- [x] Check by hand, through the manual test: the report, the write grant and lockfile, ADR-0009.
+- [ ] On request: commit on `008-run-configuration`, fast-forward `main`, push both.
+- [ ] Check by hand after the push: ADR-0009 and the changed docs on GitHub.
+
 ## Decisions
 
 Each as an ADR, with its own plan in plan mode where the plan says so, and the design doc updated
@@ -279,8 +308,9 @@ spike, ADR, requirements entry, go-ahead.
 - [ ] Erasure coding, if the design chooses it over replication.
 - [ ] Quantile sketches for tail latency.
 - [ ] Charting for the report.
-- [ ] Zod 4 (`jsr:@zod/zod@4`), asking before the install, with the first data shape in
-      `src/model/schemas.ts`.
+- [x] Zod 4 (`jsr:@zod/zod@4`), asking before the install, with the first data shape in
+      `src/model/schemas.ts` (Deliverable 8, above;
+      [ADR-0009](docs/adr/0009-run-configuration-and-reports.md#zod)).
 
 ## Build
 
@@ -294,13 +324,16 @@ own `NNN-<slug>` branch:
       over all 1 billion.
 - [ ] First measurement: events per second and bytes per asset on this machine; revise the resource
       budget (16 GB, minutes) and drop its "unvalidated" label only where the measurement supports it.
-- [ ] Run configuration: one Zod schema (names, units, defaults, ranges), JSON config files, presets
-      (`target`, `quick`, `harsh-churn`), `--set` overrides, sweeps; same configuration and seed give
-      the same results.
-- [ ] Run output: `runs/<time>-<name>/` with `config.json`, `results.json` (Zod schema) and
+- [x] Run configuration: one Zod schema (names, units, defaults, ranges), JSON config files, presets
+      (`target`, `quick`, `harsh-churn`), `--set` overrides; same configuration and seed give
+      the same results (Deliverable 8, above).
+- [ ] Sweeps: one or more variables over a list of values, one run per combination, with the
+      10-minute limit on a sweep decided first.
+- [x] Run output: `runs/<time>-<name>/` with `config.json`, `results.json` (Zod schema) and
       `report.md` (configuration differences, task C metrics, pass or fail per goal, technique and
-      validation per number, the run's own cost).
-- [ ] `deno task compare <run> <run> ...`, and charts of each metric against a swept variable.
+      validation per number, the run's own cost) (Deliverable 8, above).
+- [x] `deno task compare <run> <run> ...` (Deliverable 8, above).
+- [ ] Charts of each metric against a swept variable.
 - [ ] Step 4: the crawl. Its decisions and a spike at 10^6 assets exist (Deliverable 6). The build
       owes, first: a crawl that fits a run's budget at 10^9 assets (the spike's would take about 6
       hours on one core and far over 16 GB), or a changed budget. Measured so far: the link work

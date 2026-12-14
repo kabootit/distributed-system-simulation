@@ -64,6 +64,26 @@ export function quorumUnavailable(f: number, members: number): number {
   return erasureUnavailable(f, majority, members - majority);
 }
 
+/**
+ * The chance that a worker goes offline while it holds a batch: the batch's duration over the
+ * worker's mean online period (ADR-0005). The share of fetches a crawl repeats stays near it.
+ */
+export function batchLossChance(batchSeconds: number, meanOnlineSeconds: number): number {
+  return Math.min(1, batchSeconds / meanOnlineSeconds);
+}
+
+/**
+ * The share of time a frontier shard has no owner: the lease its owner keeps while offline plus
+ * the new owner's rebuild, over the owner's mean online period (ADR-0005).
+ */
+export function ownerlessShare(
+  leaseSeconds: number,
+  rebuildSeconds: number,
+  meanOnlineSeconds: number,
+): number {
+  return Math.min(1, (leaseSeconds + rebuildSeconds) / meanOnlineSeconds);
+}
+
 /** The expected number of items in a state, given each one's probability. */
 export function expectedCount(items: number, p: number): number {
   return items * p;

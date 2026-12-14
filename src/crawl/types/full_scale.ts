@@ -1,5 +1,20 @@
 /** Types for src/crawl/full_scale.ts. */
+import type { CorpusConfig } from "../../corpus/types/config.ts";
+import type { FleetConfig } from "../../sim/types/fleet.ts";
+import type { CrawlConfig } from "./crawl.ts";
 import type { ScenarioRun } from "./scenarios.ts";
+
+/** Everything one crawl on the windowed engine runs with. */
+export interface CrawlSetup {
+  /** What the crawl's tables call the run. */
+  name: string;
+  corpus: CorpusConfig;
+  fleet: FleetConfig;
+  crawl: CrawlConfig;
+  /** Loop threads, and the fetch threads they share. */
+  threads: number;
+  fetchThreads: number;
+}
 
 /** The limits a crawl must stay inside (ADR-0008). */
 export interface CrawlLimits {

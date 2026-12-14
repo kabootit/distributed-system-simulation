@@ -13,7 +13,9 @@ fits, otherwise a validated proxy, in `src/proxy/` and `src/analysis/cost.ts`), 
 decisions with their spike (ADR-0005 the frontier, ADR-0006 coordination and the completion
 signal, ADR-0007 the crawler's rules, in `src/crawl/`), and the crawl at full scale (ADR-0008:
 links as ids, compact keys, and the crawl loop split across threads that meet between windows of
-virtual time, inside two hard limits, 10 minutes and 16 GB for 10^9 assets).
+virtual time, inside two hard limits, 10 minutes and 16 GB for 10^9 assets), and a run with its
+configuration and report (ADR-0009: one Zod schema of the run variables in `src/model/`, presets,
+config files and `--set`, a folder per run under `runs/`, and compare, in `src/run/`).
 
 ## Always
 
@@ -83,6 +85,8 @@ The tasks available so far; more arrive with each step of the plan:
 | `deno task measure:proxy` | the ADR-0004 spike: scan 10^9 chunks at three churn snapshots against sampling and exact analysis, then permanent loss by direct simulation and importance sampling; about 75 seconds, under 300 MB |
 | `deno task measure:crawl` | the crawl spike (ADR-0005 to ADR-0008): score the crawler's rules against ground truth, then crawl 10^6 assets to the completion signal 22 times (six scenarios by URL text, then each batched one by ids in the one loop and in the windowed engine on 1 thread, 3 loop threads, and 3 loop and 5 fetch threads) and check what each must reproduce, then time the crawl's link work across the machine's cores; about 5 minutes, under 3 GB. It holds `--allow-read=src`, which worker threads need to load their modules. It refuses a run it expects to pass 10 minutes, which caps `--assets=` near 2,000,000 |
 | `deno task crawl` | the crawl at full scale (ADR-0008): 10^9 assets on the target's fleet under default churn, on 3 loop threads and 5 fetch threads, with 1% of URLs also fetched by text; about 7.5 minutes and 14 GB, and it stops and fails past 10 minutes or 16 GB. Only when asked. `--assets=100000000` takes about 45 s and 4.3 GB. It holds `--allow-read=src` for its threads |
+| `deno task run` | one run (ADR-0009): a preset (`--preset=target`, `quick` or `harsh-churn`; `quick` when the run names none), then `--config=configs/<file>.json`, then `--set name=value`; it prints its estimate, refuses a run it expects to pass 10 minutes or 16 GB, and writes `runs/<time>-<name>/` with `config.json`, `results.json` and `report.md`. `quick` takes a few seconds; `--preset=target` takes about 7.5 minutes and 14 GB, only when asked. It holds `--allow-read=src,configs --allow-write=runs` |
+| `deno task compare <run> <run> ...` | two or more run folders side by side: the variables that differ, each metric with its change, the cost; writes `runs/<time>-compare/report.md`. It holds `--allow-read=runs --allow-write=runs` |
 | `deno task cost` | print the cost model ADR-0004 cites (full-fidelity cost per measurement, what `auto` picks); paste a changed table into the ADR, or the tests fail |
 | `deno task lint` | fmt check, lint, type-check, tests, `lint:docs`, `lint:security`. Run before every commit |
 | `deno task lint:docs` | the mechanical docs rules |
@@ -95,7 +99,9 @@ The tasks available so far; more arrive with each step of the plan:
 ```text
 src/             Deno, grouped by concern; no loose files (test/structure_test.ts)
   tasks/         one entry point per deno task: `await runTask(main)`; the only code that exits
-  shared/        task.ts (the runner), deno_version.ts, repo_files.ts
+  shared/        task.ts (the runner), deno_version.ts, repo_files.ts, deadline.ts
+  model/         schemas.ts: the Zod schemas of the run configuration and the results (ADR-0009)
+  run/           a run (ADR-0009): presets.ts, config.ts, run.ts, results.ts, report.ts, compare.ts
   lint/          docs.ts, security.ts
   setup/         doctor.ts
   analysis/      estimates.ts (closed-form estimates for docs/design.md), cost.ts (ADR-0004)
@@ -113,5 +119,7 @@ src/             Deno, grouped by concern; no loose files (test/structure_test.t
 test/            mirrors src/ (test/lint/docs_test.ts tests src/lint/docs.ts), plus structure_test.ts
 docs/            rules, ADRs, plans, delivery notes, manual tests; start at docs/README.md
 .claude/         committed settings (deny and ask lists) and skills
+configs/         config files for `deno task run`, the only folder it reads besides src/
 runs/            simulation run output, one folder per run; gitignored
+deno.lock        pins Zod, the one dependency; committed and frozen
 ```

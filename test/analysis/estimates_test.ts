@@ -1,5 +1,6 @@
 import { strictEqual, throws } from "node:assert/strict";
 import {
+  batchLossChance,
   binomial,
   binomialPmf,
   collisionProbability,
@@ -11,6 +12,7 @@ import {
   formatValue,
   maxReplicasByStorage,
   minReplicas,
+  ownerlessShare,
   quorumUnavailable,
   replicaUnavailable,
 } from "../../src/analysis/estimates.ts";
@@ -105,6 +107,15 @@ Deno.test("the table has a row per estimate and no pipe inside a cell", () => {
   const rows = estimatesTable().split("\n");
   strictEqual(rows.length, ESTIMATES.length + 2);
   strictEqual(rows.every((row) => row.split("|").length === 5), true);
+});
+
+Deno.test("a worker leaves mid-batch, and a shard loses its owner, by their share of a node's online period", () => {
+  // ADR-0005's figures: a 7.25 s batch and a 30 s lease with a 10 s rebuild, online 36 hours.
+  const online = 36 * 3_600;
+  near(batchLossChance(7.25, online), 5.594e-5, 1e-3);
+  strictEqual(ownerlessShare(30, 10, online), 40 / online);
+  strictEqual(batchLossChance(100, 10), 1, "never above 1");
+  strictEqual(ownerlessShare(30, 10, 20), 1);
 });
 
 Deno.test("docs/design.md carries exactly the table deno task estimates prints", async () => {

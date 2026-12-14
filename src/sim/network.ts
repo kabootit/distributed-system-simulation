@@ -12,8 +12,8 @@ export const DELAY_MEDIAN = 50_000;
 /** The lognormal spread of delays. */
 export const DELAY_SPREAD = 0.5;
 
-/** A lognormal's mean for a given median and spread. */
-const DELAY_MEAN = DELAY_MEDIAN * Math.exp(DELAY_SPREAD * DELAY_SPREAD / 2);
+/** The mean one-way delay: a lognormal's mean for the median and spread above. */
+export const DELAY_MEAN = DELAY_MEDIAN * Math.exp(DELAY_SPREAD * DELAY_SPREAD / 2);
 
 /**
  * The shortest delay a message can have, 5 ms. A lognormal with this median and spread falls

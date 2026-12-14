@@ -31,10 +31,14 @@ starting one:
 
 ## Deno modules
 
-None yet. The project imports only its own files and `node:assert/strict`, a Deno built-in, so it
-downloads nothing and has no `deno.lock` yet. Zod 4 (`jsr:@zod/zod@4`) arrives with the first data
-shape, after asking; Deno then fetches it from `jsr.io` into its own cache, and `deno.lock`
-(committed, frozen) holds its hash, so a download that differs fails. Each later library arrives
+One so far. The project imports its own files, `node:assert/strict`, a Deno built-in, and Zod:
+
+| Module | Version | License | Why | How it arrives |
+| --- | --- | --- | --- | --- |
+| Zod (`jsr:@zod/zod@4`) | 4.6.7, pinned in `deno.lock` | MIT | the schemas of the run configuration and the results ([ADR-0009](adr/0009-run-configuration-and-reports.md#zod)) | Deno fetches it from `jsr.io` into its own cache, the first time a task or test needs it |
+
+The repo commits `deno.lock` and keeps it frozen: it holds the module's hash, so a download that
+differs fails. No task holds a network grant; the download is Deno's own. Each later library arrives
 through the process in [toolchain.md](rules/toolchain.md#additional-tech-and-algorithms) and gains a
 row here.
 

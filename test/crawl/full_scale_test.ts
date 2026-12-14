@@ -6,13 +6,14 @@ import {
   checksTable,
   estimate,
   FETCH_THREADS,
-  fullScale,
   LIMITS,
   limitsTable,
   LOOP_THREADS,
   profileTable,
   runFullScale,
+  targetSetup,
 } from "../../src/crawl/full_scale.ts";
+import { DEFAULT_CRAWL } from "../../src/crawl/crawl.ts";
 import { DEFAULT_FLEET } from "../../src/sim/fleet.ts";
 
 const ASSETS = 20_000;
@@ -28,16 +29,16 @@ Deno.test("the estimate for the target scale sits inside both limits, and grows 
   strictEqual(tenth.seconds < target.seconds && tenth.bytes < target.bytes, true);
 });
 
-Deno.test("the full-scale scenario is the target's fleet under default churn, by ids, on the windowed engine", () => {
-  const scenario = fullScale(ASSETS, LOOP_THREADS, FETCH_THREADS);
+Deno.test("the target's setup is every default: the full fleet, default churn, by ids, 3 loop and 5 fetch threads", () => {
+  const setup = targetSetup(ASSETS, LOOP_THREADS, FETCH_THREADS);
+  deepStrictEqual(setup.corpus, { ...DEFAULT_CORPUS, assetCount: ASSETS });
+  strictEqual(setup.fleet, DEFAULT_FLEET);
+  strictEqual(setup.crawl, DEFAULT_CRAWL);
   deepStrictEqual(
-    [scenario.nodes, scenario.shards, scenario.churn, scenario.work, scenario.eventMode],
-    [DEFAULT_FLEET.nodeCount, 1_024, "default", "ids", "batched"],
+    [setup.fleet.nodeCount, setup.crawl.shards, setup.crawl.work, setup.crawl.eventMode],
+    [100_000, 1_024, "ids", "batched"],
   );
-  deepStrictEqual(
-    [scenario.engine, scenario.threads, scenario.fetchThreads, scenario.assets],
-    ["windowed", 3, 5, ASSETS],
-  );
+  deepStrictEqual([setup.threads, setup.fetchThreads], [3, 5]);
 });
 
 Deno.test("the bytes check puts the corpus's own total within its sample's error, and a wrong total far outside", () => {
@@ -53,8 +54,12 @@ Deno.test("the bytes check puts the corpus's own total within its sample's error
 });
 
 Deno.test("a full-scale run inside its limits passes every check, and one past a limit fails", async () => {
-  const inside = await runFullScale(ASSETS, 2, 1, true);
-  const { stats } = inside.run;
+  const inside = await runFullScale(targetSetup(ASSETS, 2, 1), true);
+  const { stats, scenario } = inside.run;
+  deepStrictEqual(
+    [scenario.assets, scenario.nodes, scenario.shards, scenario.engine, scenario.threads],
+    [ASSETS, 100_000, 1_024, "windowed", 2],
+  );
   strictEqual(inside.pass && inside.run.pass, true);
   strictEqual(stats.assetsDone, stats.reachable);
   strictEqual(inside.bytes.fetched, stats.bytesFetched);
@@ -69,7 +74,10 @@ Deno.test("a full-scale run inside its limits passes every check, and one past a
   );
   strictEqual(profileTable(stats).includes("| all of the above |"), true);
 
-  const past = await runFullScale(ASSETS, 2, 1, false, { wallSeconds: 0, memoryBytes: 16e9 });
+  const past = await runFullScale(targetSetup(ASSETS, 2, 1), false, {
+    wallSeconds: 0,
+    memoryBytes: 16e9,
+  });
   strictEqual(past.pass, false);
   strictEqual(past.run.stats.stoppedBy, "wallLimit");
   strictEqual(

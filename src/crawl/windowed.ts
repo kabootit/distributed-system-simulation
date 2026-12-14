@@ -5,6 +5,7 @@
  * seed gives the same crawl on any number of threads, one included.
  */
 import type { Corpus } from "../corpus/types/assets.ts";
+import { withDeadline } from "../shared/deadline.ts";
 import { createMailboxShare } from "../sim/mailbox.ts";
 import type { FleetConfig } from "../sim/types/fleet.ts";
 import type { MailboxCapacity } from "../sim/types/mailbox.ts";
@@ -24,6 +25,12 @@ import type { LoopSetup } from "./types/shard_loop.ts";
 const LINKS_PER_THREAD = 1 << 21;
 const SHORTS_PER_THREAD = 1 << 23;
 const RECORDS_PER_THREAD = 1 << 15;
+
+/**
+ * Seconds past the wall limit that the calling thread gives the loop threads to stop on their
+ * own and hand over their counts, before it ends them.
+ */
+const GRACE_SECONDS = 10;
 
 /** How much one of `threads` × `threads` mailboxes holds, for a crawl of `shards` shards. */
 function mailboxCapacity(threads: number, shards: number): MailboxCapacity {
@@ -112,13 +119,20 @@ export async function runWindowed(
       worker.postMessage(setup);
     });
   });
+  // Loop thread 0 stops the crawl at its wall limit, but threads stuck waiting on each other
+  // never reach that check. The calling thread keeps a deadline of its own, a little past the
+  // limit, and ends every thread when it passes.
   const onThreads = (): Promise<CrawlStats[]> =>
-    Promise.race([
-      Promise.all(
-        Array.from({ length: threads }, (_, thread) => runOnThread(setupOf(thread), workers)),
-      ),
-      fetchFault,
-    ]).finally(() => {
+    withDeadline(
+      Promise.race([
+        Promise.all(
+          Array.from({ length: threads }, (_, thread) => runOnThread(setupOf(thread), workers)),
+        ),
+        fetchFault,
+      ]),
+      config.wallLimit + GRACE_SECONDS,
+      "crawl: the loop threads did not stop at the wall limit",
+    ).finally(() => {
       if (fetchWork !== undefined) closeFetchWork(fetchWork);
       workers.forEach((worker) => worker.terminate());
     });

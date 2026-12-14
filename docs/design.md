@@ -461,5 +461,10 @@ sets out how it reaches full scale; in short:
   Four runs crawled all 990,000,000 reachable assets of the 10^9 in 431 to 444 s and 13.3 to
   14.1 GB, inside the hard limits of 10 minutes and 16 GB, with no disagreement on 14.3 million
   sampled URLs ([ADR-0008](adr/0008-crawl-at-full-scale.md#the-runs-at-109-assets)).
-- **Every run** writes its resolved configuration, results and report under `runs/`, with the
-  estimates above beside the simulated values they predict.
+- **A run's configuration** comes from one schema of the run variables: the defaults, then a
+  preset, a config file and `--set` overrides
+  ([ADR-0009](adr/0009-run-configuration-and-reports.md)). A value out of range or a variable
+  the schema does not know fails before the run starts.
+- **Every run** writes its resolved configuration, results and report under `runs/`, with a
+  closed-form estimate beside each simulated value that has one. Each number names the technique
+  that produced it and the validation behind it, and `deno task compare` sets runs side by side.
