@@ -250,8 +250,8 @@ ADR-0009, `deno task run` and `deno task compare`
 - [x] `docs-review` and `security-audit` skills run, the fault pass done, findings fixed.
 - [x] Delivery note.
 - [x] Check by hand, through the manual test: the report, the write grant and lockfile, ADR-0009.
-- [ ] On request: commit on `008-run-configuration`, fast-forward `main`, push both.
-- [ ] Check by hand after the push: ADR-0009 and the changed docs on GitHub.
+- [x] On request: commit on `008-run-configuration`, fast-forward `main`, push both.
+- [x] Check by hand after the push: ADR-0009 and the changed docs on GitHub.
 
 ## Decisions
 

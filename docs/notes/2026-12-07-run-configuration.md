@@ -11,8 +11,14 @@ description: "ADR-0009, deno task run and deno task compare. One Zod schema hold
 
 ## Status
 
-**Built, lint passing, checked by hand on 2026-12-08, not committed.** On the branch
-`008-run-configuration` (from `main` at `1b27b2c`).
+**Built, lint passing, checked by hand, committed and pushed** to the public GitHub repo, on the
+branch `008-run-configuration` (from `main` at `1b27b2c`) and on `main`, which fast-forwards to
+it.
+
+Two commits after the deliverable's own change how the repo holds its instructions: `AGENTS.md`
+replaces `CLAUDE.md`, the skills move to `docs/skills/`, and the check of `.claude/settings.json`
+moves from `lint:security` to [security-first.md](../rules/security-first.md). With that check's
+test gone, the suite holds 319 tests; the counts below are from before.
 
 | Piece | State |
 | --- | --- |
@@ -169,6 +175,9 @@ Checked by hand on 2026-12-08, through [the manual test](../manual-tests/run-and
 4. The grants on `run` and `compare` in `deno.json`, the new `deno.lock`, and `configs/` as the
    one place for config files are acceptable.
 5. The presets are the right three, at the right sizes.
+6. After the push, on 2026-12-19, ADR-0009 and the changed docs read well on GitHub.
+
+Still to check by hand: nothing for this deliverable.
 
 ## Follow-ups
 
