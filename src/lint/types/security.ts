@@ -4,7 +4,6 @@
 export type SecurityCheck =
   | "dependencies"
   | "permissions"
-  | "claude-settings"
   | "no-attribution"
   | "personal-info"
   | "test-location"
@@ -15,17 +14,6 @@ export interface Finding {
   check: SecurityCheck;
   file: string;
   detail: string;
-}
-
-/**
- * The part of `.claude/settings.json` the checks read. Claude Code owns the file's format; this
- * names only the permission lists, and the reader casts the parsed JSON to it once.
- */
-export interface ClaudeSettings {
-  permissions?: {
-    deny?: string[];
-    ask?: string[];
-  };
 }
 
 /** A repo file and its text. */

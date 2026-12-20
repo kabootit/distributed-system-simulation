@@ -15,7 +15,6 @@ This includes `lint:security`:
 - the import allowlist and the absence of an import map;
 - scoped permissions on every task, and runnable binaries named by path;
 - no network grant on any task, and write grants only to `runs` or `build`;
-- the Claude Code deny and ask lists;
 - AI attribution lines;
 - home paths in code;
 - test location.
@@ -31,6 +30,9 @@ restore.
 - Read every task in `deno.json`. Does each grant only what the task needs? A task that only reads the
   repo holds `--allow-read=.` and nothing more; `doctor` holds nothing.
 - Does any `--allow-read` or `--allow-write` reach outside the repo, or name a home directory?
+- Does `.claude/settings.json` hold every
+  [required entry](../rules/security-first.md#required-settings-entries)? Compare the file with that
+  list, entry by entry. A missing one is a confirmed finding.
 
 ### No network in the simulation
 

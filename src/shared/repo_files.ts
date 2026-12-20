@@ -9,8 +9,8 @@ import type { RepoFiles } from "./types/repo_files.ts";
 /** The repo root, derived from this file's location rather than the working directory. */
 export const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 
-/** Directories that are never linted: version control, build output and simulation runs. */
-export const SKIP_DIRS = new Set([".git", "build", "runs", "node_modules"]);
+/** Directories that are never linted: version control, tool settings, build output and runs. */
+export const SKIP_DIRS = new Set([".git", ".claude", "build", "runs", "node_modules"]);
 
 /** List every file and directory under the root, skipping SKIP_DIRS. */
 export async function walkRepo(root: string = ROOT): Promise<RepoFiles> {

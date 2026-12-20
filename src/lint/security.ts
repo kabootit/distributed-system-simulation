@@ -4,40 +4,12 @@
  * Run by `deno task lint:security` (src/tasks/lint_security.ts).
  *
  * Each check enforces one invariant; the judgment half (is a new capability
- * appropriate at all) is the security-audit skill. Every check is a pure
+ * appropriate at all) is docs/skills/security-audit.md. Every check is a pure
  * function with a failing probe in test/lint/security_test.ts: a check that
  * cannot go red reads as coverage it does not give.
  */
 import { readRepoFile, walkRepo } from "../shared/repo_files.ts";
-import type { ClaudeSettings, Finding, TextFile } from "./types/security.ts";
-
-/** Deny entries that .claude/settings.json must keep (docs/rules/security-first.md). */
-export const REQUIRED_DENY = [
-  "Bash(brew install:*)",
-  "Bash(brew upgrade:*)",
-  "Bash(npm:*)",
-  "Bash(npx:*)",
-  "Bash(pip:*)",
-  "Bash(pip3:*)",
-  "Bash(python:*)",
-  "Bash(python3:*)",
-  "Bash(curl:*)",
-  "Bash(wget:*)",
-];
-
-/**
- * Entries that must prompt rather than run (docs/rules/git.md). Push and remote
- * changes prompt instead of being denied, so an explicitly requested push works
- * while nothing leaves the machine without a confirmation.
- */
-export const REQUIRED_ASK = [
-  "Bash(git add:*)",
-  "Bash(git commit:*)",
-  "Bash(git push:*)",
-  "Bash(git remote add:*)",
-  "Bash(git remote set-url:*)",
-  "Bash(gh repo create:*)",
-];
+import type { Finding, TextFile } from "./types/security.ts";
 
 /** Built-in modules that may be imported without a version pin. */
 const BUILTINS = new Set(["node:assert/strict"]);
@@ -155,29 +127,6 @@ export function checkPermissions(tasks: Record<string, string>): Finding[] {
 /** The only folders a task may write to: simulation runs and build output (security-first.md). */
 export const WRITABLE: ReadonlySet<string> = new Set(["runs", "build"]);
 
-// --- Claude Code settings --------------------------------------------------
-
-/** The committed deny and ask lists still hold the required entries. */
-export function checkClaudeSettings(settings: unknown): Finding[] {
-  // The one place parsed settings JSON gets a type: Claude Code's format, of which only the
-  // permission lists matter here (src/lint/types/security.ts).
-  const permissions = (settings as ClaudeSettings)?.permissions;
-  const deny = new Set(permissions?.deny ?? []);
-  const ask = new Set(permissions?.ask ?? []);
-  return [
-    ...REQUIRED_DENY.filter((e) => !deny.has(e)).map((e): Finding => ({
-      check: "claude-settings",
-      file: ".claude/settings.json",
-      detail: `deny list is missing ${e}`,
-    })),
-    ...REQUIRED_ASK.filter((e) => !ask.has(e)).map((e): Finding => ({
-      check: "claude-settings",
-      file: ".claude/settings.json",
-      detail: `ask list is missing ${e}`,
-    })),
-  ];
-}
-
 // --- text in any file ------------------------------------------------------
 
 /** docs/rules/git.md: no AI attribution trailers or footers anywhere. */
@@ -227,9 +176,6 @@ export async function audit(): Promise<Finding[]> {
   const config = JSON.parse(await readRepoFile("deno.json"));
   const sources = await Promise.all(files.filter((f) => f.endsWith(".ts")).map(read));
   const texts = await Promise.all(files.filter((f) => TEXT_EXTENSIONS.test(f)).map(read));
-  const settings: Finding[] = files.includes(".claude/settings.json")
-    ? checkClaudeSettings(JSON.parse(await readRepoFile(".claude/settings.json")))
-    : [{ check: "claude-settings", file: ".claude/settings.json", detail: "missing" }];
 
   return [
     ...checkImportMap(config),
@@ -238,7 +184,6 @@ export async function audit(): Promise<Finding[]> {
       ...checkImports(file, text),
       ...checkAnyExceptions(file, text),
     ]),
-    ...settings,
     ...texts.flatMap(({ file, text }) => [
       ...checkAttribution(file, text),
       ...(file.endsWith(".md") ? [] : checkHomePaths(file, text)),

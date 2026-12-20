@@ -20,7 +20,8 @@ config files and `--set`, a folder per run under `runs/`, and compare, in `src/r
 ## Always
 
 - **Security first:** default-deny, scoped Deno flags, no network in the simulation, writes only to
-  `runs/`. [docs/rules/security-first.md](docs/rules/security-first.md)
+  `runs/`. Before a commit that changes `.claude/settings.json`, compare it with the rule's
+  required entries. [docs/rules/security-first.md](docs/rules/security-first.md)
 - **Install nothing without asking.** [docs/requirements.md](docs/requirements.md) lists every
   requirement, and `deno task doctor` checks them. Every task requires Deno **2.9.8** or later and
   checks it first (`MIN_DENO` in `src/shared/deno_version.ts`). A library beyond the base stack

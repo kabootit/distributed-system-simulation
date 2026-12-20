@@ -14,8 +14,9 @@ by deliverable, so each deliverable keeps a branch of its own that never changes
 - **Remote changes need a go-ahead.** Creating the GitHub repo, adding or changing a remote, or anything
   else that leaves the machine waits for an explicit yes. The committed `.claude/settings.json` backs
   this up: `git add`, `git commit`, `git push`, remote changes and `gh repo create` are on its ask list,
-  so each one prompts. It is advisory, and this rule is the control (see
-  [security-first.md](security-first.md)).
+  so each one prompts. It is advisory, and this rule is the control. Before a commit that changes that
+  file, compare it with the
+  [required entries](security-first.md#required-settings-entries).
 - **Show the message first**, for every commit, including `--amend`.
 - **Real messages:** concise (one line is fine), about what changed and why. No empty messages.
 - **No AI attribution** in commits, code or docs: no `Co-Authored-By` trailer, no "generated with"

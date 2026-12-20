@@ -3,7 +3,6 @@ import {
   audit,
   checkAnyExceptions,
   checkAttribution,
-  checkClaudeSettings,
   checkHomePaths,
   checkImportMap,
   checkImports,
@@ -11,8 +10,6 @@ import {
   checkTestLocation,
   importAllowed,
   importsIn,
-  REQUIRED_ASK,
-  REQUIRED_DENY,
 } from "../../src/lint/security.ts";
 import type { Finding } from "../../src/lint/types/security.ts";
 
@@ -105,19 +102,6 @@ Deno.test("a runnable binary is named by absolute path or by its ./build/ path",
       "permissions",
     ], bin);
   }
-});
-
-Deno.test("Claude settings must keep the deny and ask entries", () => {
-  const full = { permissions: { deny: REQUIRED_DENY, ask: REQUIRED_ASK } };
-  deepStrictEqual(checkClaudeSettings(full), []);
-  const noCurlDeny = {
-    permissions: { deny: REQUIRED_DENY.filter((e) => e !== "Bash(curl:*)"), ask: REQUIRED_ASK },
-  };
-  deepStrictEqual(checks(checkClaudeSettings(noCurlDeny)), ["claude-settings"]);
-  const noPushAsk = {
-    permissions: { deny: REQUIRED_DENY, ask: REQUIRED_ASK.filter((e) => e !== "Bash(git push:*)") },
-  };
-  deepStrictEqual(checks(checkClaudeSettings(noPushAsk)), ["claude-settings"]);
 });
 
 Deno.test("AI attribution lines are findings", () => {

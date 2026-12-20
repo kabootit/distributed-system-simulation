@@ -33,8 +33,23 @@ a lockfile nobody reads.
   with no license serves as a reference only: no code, data or generated output from it.
 - **Say when something is advisory.** The committed deny list in `.claude/settings.json` matches command
   prefixes and is a backstop, not a sandbox; the written rules are the control.
-- **Run the checks.** `deno task lint:security` after any change to code, tasks or settings, and the
+- **Keep every [required settings entry](#required-settings-entries).** Before a commit that changes
+  `.claude/settings.json`, and in every `security-audit`, compare the file with that list. A missing
+  entry stops the commit. Dropping one on purpose needs an explicit yes and changes the list in the
+  same commit. No linter reads `.claude/`, so this comparison is the only check.
+- **Run the checks.** `deno task lint:security` after any change to code or tasks, and the
   `security-audit` skill for the judgment half: after a change to permissions or dependencies, and
   before publishing.
+
+## Required settings entries
+
+What `.claude/settings.json` must hold under `permissions`, each entry exactly as written here. The
+file may hold more:
+
+| List | Entries | Backs up |
+| --- | --- | --- |
+| `deny` | `Bash(brew install:*)`, `Bash(brew upgrade:*)`, `Bash(npm:*)`, `Bash(npx:*)`, `Bash(pip:*)`, `Bash(pip3:*)`, `Bash(python:*)`, `Bash(python3:*)` | nothing installed without asking, and Deno only ([toolchain.md](toolchain.md)) |
+| `deny` | `Bash(curl:*)`, `Bash(wget:*)` | no downloads from the shell |
+| `ask` | `Bash(git add:*)`, `Bash(git commit:*)`, `Bash(git push:*)`, `Bash(git remote add:*)`, `Bash(git remote set-url:*)`, `Bash(gh repo create:*)` | git only on request ([git.md](git.md)) |
 
 Related: [toolchain.md](toolchain.md), [git.md](git.md).

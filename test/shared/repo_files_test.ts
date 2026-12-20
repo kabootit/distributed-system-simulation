@@ -10,9 +10,10 @@ Deno.test("the walk finds the repo's own files, by repo-relative path", () => {
   strictEqual(files.some((f) => f.startsWith("/")), false);
 });
 
-Deno.test("the walk skips version control, build output and simulation runs", () => {
+Deno.test("the walk skips version control, .claude, build output and simulation runs", () => {
   const skipped = (path: string): boolean => path.split("/").some((part) => SKIP_DIRS.has(part));
   strictEqual([...files, ...dirs].some(skipped), false);
+  strictEqual([...files, ...dirs].some((path) => path.startsWith(".claude")), false);
 });
 
 Deno.test("the walk returns sorted lists", () => {
