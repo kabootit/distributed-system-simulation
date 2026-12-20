@@ -74,7 +74,7 @@ Documentation starts at [docs/README.md](docs/README.md).
 
 The project uses a process for an LLM working with a human in the loop: plans start in plan mode,
 every change stops for review, and nothing commits, installs or publishes without an explicit
-request. [CLAUDE.md](CLAUDE.md) is the entry point for an agent, and [docs/rules/](docs/rules/)
+request. [AGENTS.md](AGENTS.md) is the entry point for an agent, and [docs/rules/](docs/rules/)
 holds the rules.
 
 ## Attributions

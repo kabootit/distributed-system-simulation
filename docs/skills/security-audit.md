@@ -1,11 +1,6 @@
----
-name: security-audit
-description: Run a security audit of distributed-system-simulation. Use before publishing or pushing, and after any change to deno.json permissions, imports or deno.lock, .claude/settings.json, anything that writes files, or anything that executes a binary.
----
-
 # Security audit
 
-The standing rule is in [docs/rules/security-first.md](../../../docs/rules/security-first.md): the
+The standing rule is in [docs/rules/security-first.md](../rules/security-first.md): the
 project must not compromise the machine it runs on. `deno task lint:security` enforces the mechanical
 invariants; this is the half that needs judgment. Adapted from the LLM project template's audit procedure.
 
@@ -80,4 +75,4 @@ For each finding: what it is, why it matters, a concrete failure scenario, and t
 - The `.claude/settings.json` deny list matches command prefixes and is advisory; the written rules are
   the control.
 - A full-scale run can use most of the machine's memory for a long time; it starts only on request,
-  with its estimate printed first ([working-together.md](../../../docs/rules/working-together.md)).
+  with its estimate printed first ([working-together.md](../rules/working-together.md)).

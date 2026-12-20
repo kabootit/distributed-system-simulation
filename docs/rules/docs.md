@@ -9,7 +9,7 @@ half its subject, a verification section that implies the tests exercised more t
 
 ## How to apply
 
-- **Page types** and their templates are in the `docs-review` skill's `references/page-types.md`: guide,
+- **Page types** and their templates are in [page-types.md](../skills/page-types.md): guide,
   ADR, plan, delivery note, manual test, rule.
 - **Fix only findings on the pages the change touches.**
 - **Diagrams** are Mermaid fences: rendered and looked at before committing (VS Code preview or GitHub),

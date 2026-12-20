@@ -73,4 +73,4 @@ A manual test run by a person, written once and run again. Undated; linked from
 
 - `# Title`, the rule in bold, `**Why:**` with the real incident or reason, `## How to apply` bullets,
   then `Related:` links.
-- Linked from `docs/README.md` and summarized in `CLAUDE.md`.
+- Linked from `docs/README.md` and summarized in `AGENTS.md`.

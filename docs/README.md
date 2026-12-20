@@ -77,7 +77,7 @@ time; this table explains them. Terms join the table as the design introduces th
 
 ## Rules
 
-How work happens on this project. [CLAUDE.md](../CLAUDE.md) summarizes them.
+How work happens on this project. [AGENTS.md](../AGENTS.md) summarizes them.
 
 | Rule | Covers |
 | --- | --- |
@@ -93,6 +93,17 @@ How work happens on this project. [CLAUDE.md](../CLAUDE.md) summarizes them.
 | [verify-derived-values.md](rules/verify-derived-values.md) | every number names its technique and validation; "unvalidated" until checked |
 | [tests.md](rules/tests.md) | tests in `test/` mirroring `src/`, probes for every check, fixed seeds |
 | [docs.md](rules/docs.md) | page types, ADRs, plans, delivery notes, manual tests, diagrams |
+
+## Skills
+
+Procedures for the checks that need judgment, each run on every change of the kind it names.
+[AGENTS.md](../AGENTS.md) lists when each one applies:
+
+| Skill | Covers |
+| --- | --- |
+| [docs-review.md](skills/docs-review.md) | the docs linter first, five review passes, the severity scale; run on every docs change |
+| [page-types.md](skills/page-types.md) | the template for each page type, used by `docs-review` |
+| [security-audit.md](skills/security-audit.md) | the judgment half of security: permissions, network, writes, imports and the lockfile, configuration input; run after a change to permissions or dependencies, and before publishing |
 
 ## Manual tests
 

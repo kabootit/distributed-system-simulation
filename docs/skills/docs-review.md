@@ -1,13 +1,8 @@
----
-name: docs-review
-description: Write and review this repo's markdown documentation, any file under docs/ plus README.md, TODO.md and CLAUDE.md. Use when adding or editing a doc, ADR, plan, delivery note, manual test or rule, before committing a docs change, and when a reader reports a page as confusing, out of order, or carrying an example that does not work. Covers the linter, five review passes, severity scale and page templates.
----
-
 # Docs review
 
 Documentation here is plain markdown in `docs/`, rendered by GitHub and by VS Code's preview. A page must
-be reachable from `docs/README.md` and follow [docs/rules/docs.md](../../../docs/rules/docs.md) and
-[docs/rules/writing-style.md](../../../docs/rules/writing-style.md). Adapted from the LLM project
+be reachable from `docs/README.md` and follow [docs/rules/docs.md](../rules/docs.md) and
+[docs/rules/writing-style.md](../rules/writing-style.md). Adapted from the LLM project
 template's docs skill, itself adapted from the Tranquil projects'.
 
 ## Before anything else: run the linter
@@ -28,7 +23,7 @@ Pick the mode from the request:
 | Mode | When | Produce |
 | --- | --- | --- |
 | review | an existing page in hand | linter output, the five passes, a findings list |
-| author | a new page, ADR, plan or note | the page in its type's template ([page types](references/page-types.md)), no report |
+| author | a new page, ADR, plan or note | the page in its type's template ([page types](page-types.md)), no report |
 | lint | "check the docs", before a commit | linter output only, adjudicated |
 
 ## The five passes
@@ -75,7 +70,7 @@ Apply in order; each targets a different failure.
 - **Renaming a heading breaks inbound anchors:** search for the slug across the repo first.
 - **A verification section must not imply the tests exercised more than they did**, and a page must not
   state a value as fact before a check validates it
-  ([verify-derived-values.md](../../../docs/rules/verify-derived-values.md)). A simulated number with
+  ([verify-derived-values.md](../rules/verify-derived-values.md)). A simulated number with
   no passing validation says "unvalidated at full scale".
 
 ## Severity

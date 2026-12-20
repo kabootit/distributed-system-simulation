@@ -67,6 +67,10 @@ public on GitHub.**
 - **Changed in git:** one branch per deliverable, `NNN-<slug>` in delivery order, kept on the
   remote and never rewritten once pushed, in place of a single branch, so write-ups about the
   project can link each step.
+- **Changed in layout (2026-12-14):** one instruction file for agents, `AGENTS.md`, with no
+  `CLAUDE.md`; Claude Code reads `AGENTS.md` when no `CLAUDE.md` exists (version 2.1.277 and
+  later). The skills' procedures live in `docs/skills/`, and `.claude/` holds `settings.json`
+  only.
 
 ### Enforcement
 
@@ -91,7 +95,7 @@ public on GitHub.**
 ## Consequences
 
 - A contributor sets up from `docs/requirements.md` and `deno task doctor` alone.
-- Each new rule becomes a file in `docs/rules/`, linked from `docs/README.md` and `CLAUDE.md`.
+- Each new rule becomes a file in `docs/rules/`, linked from `docs/README.md` and `AGENTS.md`.
 - Every library beyond the base stack costs a spike and an ADR before it arrives.
 - Re-evaluate the deny list if it blocks a legitimate, approved operation; adjust the list rather than
   bypass it.

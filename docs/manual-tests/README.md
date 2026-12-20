@@ -4,7 +4,7 @@ Tests a person runs by hand, step by step. Each one says what it proves, how lon
 do and for how long, what to watch for, and how to judge the result. Its **Runs** table records every
 execution, with links to the delivery notes that hold the evidence. The pages are undated, because the
 tester runs them again after every fix. `lint:docs` fails on a manual test that this page does not
-link or that drops a section of the template (`docs-review` skill, `references/page-types.md`).
+link or that drops a section of the template ([page types](../skills/page-types.md)).
 
 ## How a run goes
 
